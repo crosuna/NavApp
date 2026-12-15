@@ -50,6 +50,8 @@ export default function SiteMap({
   activeRoute = 0,
   onRouteSelect,
   onBoundsChange,
+  userLocation,
+  focus,
 }: MapProps) {
   const mapRef = useRef<MapView>(null);
   const start = data.region.initialView;
@@ -75,6 +77,15 @@ export default function SiteMap({
       );
     }
   }, [selectedId]);
+
+  useEffect(() => {
+    if (focus && mapRef.current) {
+      mapRef.current.animateToRegion(
+        { latitude: focus.lat, longitude: focus.lng, latitudeDelta: 0.12, longitudeDelta: 0.12 },
+        500
+      );
+    }
+  }, [focus?.n]);
 
   // Fit all route options when a new set arrives (not when switching between them).
   const routesKey = routeLines.map((l) => `${l.length}:${l[0]?.lat}`).join("|");
@@ -110,7 +121,7 @@ export default function SiteMap({
         setRegion(r);
         onBoundsChange?.(toBbox(r));
       }}
-      showsUserLocation={false}
+      showsUserLocation={!!userLocation}
     >
       {routeLines.map((line, i) =>
         i === activeRoute ? null : (

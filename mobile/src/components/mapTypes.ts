@@ -13,6 +13,10 @@ export type MapProps = {
   activeRoute?: number;
   onRouteSelect?: (index: number) => void;
   onBoundsChange?: (b: Bbox) => void;
+  // Device position (drawn as a blue dot) and a one-off request to center the map; a new
+  // `n` re-centers even on the same spot.
+  userLocation?: LatLng | null;
+  focus?: { lat: number; lng: number; n: number } | null;
 };
 
 export function markerColor(m: ChargerMatch | undefined): string {

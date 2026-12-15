@@ -29,7 +29,7 @@ import {
   SearchArea,
   THRESHOLDS,
 } from "./src/poi";
-import { corridor, getRoutes, resolvePlace, RouteResult } from "./src/route";
+import { corridor, currentPlace, getRoutes, LatLng, resolvePlace, RouteResult } from "./src/route";
 
 type Screen = "map" | "list";
 
@@ -121,6 +121,32 @@ function AppBody() {
   // On a phone the full header can take half the screen; collapsed, it is one summary line.
   const [collapsed, setCollapsed] = useState(false);
 
+  // ---------- My location ----------
+
+  const [me, setMe] = useState<LatLng | null>(null);
+  const [focus, setFocus] = useState<{ lat: number; lng: number; n: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState<string | null>(null);
+  // After "Near me", a live place search re-runs once the map has moved there.
+  const searchAfterMove = useRef(false);
+
+  const locateMe = async () => {
+    setLocating(true);
+    setLocateError(null);
+    try {
+      const p = await currentPlace();
+      setMe({ lat: p.lat, lng: p.lng });
+      setFocus({ lat: p.lat, lng: p.lng, n: Date.now() });
+      setSelectedId(null);
+      searchAfterMove.current = true;
+    } catch (e) {
+      setLocateError(e instanceof Error ? e.message : "Could not get your location");
+      setTimeout(() => setLocateError(null), 5000);
+    } finally {
+      setLocating(false);
+    }
+  };
+
   // ---------- Saved settings ----------
 
   const [recent, setRecent] = useState<string[]>([]);
@@ -183,10 +209,20 @@ function AppBody() {
     lookupHere(choice);
   }, [choice, routes, corridorMi]);
 
-  // A live search that was waiting for the user to zoom in runs once they have.
+  // A live search that was waiting for the user to zoom in runs once they have; so does
+  // one after "Near me" moved the map, if the new view is outside the last search.
   useEffect(() => {
-    if (place.status === "zoom" && bounds && bounds.north - bounds.south <= MAX_LIVE_LAT_SPAN) {
+    if (!bounds || bounds.north - bounds.south > MAX_LIVE_LAT_SPAN) return;
+    if (place.status === "zoom") {
       lookupHere();
+      return;
+    }
+    if (searchAfterMove.current) {
+      searchAfterMove.current = false;
+      const last = place.status === "done" ? place.searched : null;
+      if (choice && choiceIsLive(choice) && !route && (!last || !contains(last, bounds))) {
+        lookupHere();
+      }
     }
   }, [bounds]);
 
@@ -487,6 +523,8 @@ function AppBody() {
               setSelectedId(null);
             }}
             onBoundsChange={setBounds}
+            userLocation={me}
+            focus={focus}
           />
         ) : (
           <SiteList
@@ -528,6 +566,19 @@ function AppBody() {
               )}
             </View>
             <Text style={styles.attribution}>Chargers: NREL/NLR. Places: OSM contributors.</Text>
+          </View>
+        ) : null}
+
+        {screen === "map" && !selected ? (
+          <View style={styles.locateWrap} pointerEvents="box-none">
+            {locateError ? <Text style={styles.locateError}>{locateError}</Text> : null}
+            <Pressable onPress={locateMe} disabled={locating} style={styles.locateBtn} hitSlop={6}>
+              {locating ? (
+                <ActivityIndicator size="small" color={COLORS.route} />
+              ) : (
+                <Text style={styles.locateText}>Near me</Text>
+              )}
+            </Pressable>
           </View>
         ) : null}
 
@@ -636,6 +687,36 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   legendRow: { flexDirection: "row", gap: 10 },
+  locateWrap: {
+    position: "absolute",
+    right: 12,
+    bottom: 28,
+    alignItems: "flex-end",
+    gap: 6,
+    zIndex: 1000,
+  },
+  locateBtn: {
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    minWidth: 88,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 3,
+  },
+  locateText: { fontSize: 14, fontWeight: "700", color: COLORS.route },
+  locateError: {
+    maxWidth: 260,
+    backgroundColor: COLORS.card,
+    borderRadius: 8,
+    padding: 8,
+    fontSize: 12,
+    color: COLORS.error,
+  },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: "#FFFFFF" },
   legendText: { fontSize: 12, color: COLORS.text },

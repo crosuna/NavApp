@@ -19,6 +19,14 @@ import { MapProps, markerColor } from "./mapTypes";
 // Place dots show from this zoom level in.
 const PLACES_MIN_ZOOM = 9;
 
+function FocusOn({ focus }: { focus: MapProps["focus"] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (focus) map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), 12), { duration: 0.6 });
+  }, [focus?.n]);
+  return null;
+}
+
 function FlyToSelected({ charger }: { charger: Charger | undefined }) {
   const map = useMap();
   useEffect(() => {
@@ -82,6 +90,8 @@ export default function SiteMap({
   activeRoute = 0,
   onRouteSelect,
   onBoundsChange,
+  userLocation,
+  focus,
 }: MapProps) {
   const start = data.region.initialView;
   const selected = chargers.find((c) => c.id === selectedId);
@@ -153,7 +163,17 @@ export default function SiteMap({
             </CircleMarker>
           );
         })}
+        {userLocation ? (
+          <CircleMarker
+            center={[userLocation.lat, userLocation.lng]}
+            radius={8}
+            pathOptions={{ color: "#FFFFFF", weight: 3, fillColor: "#1A73E8", fillOpacity: 1 }}
+          >
+            <Tooltip>You are here</Tooltip>
+          </CircleMarker>
+        ) : null}
         <ViewWatcher onZoom={setZoom} onBounds={onBoundsChange} />
+        <FocusOn focus={focus} />
         <FitRoutes lines={routeLines} />
         <FlyToSelected charger={selected} />
       </MapContainer>
