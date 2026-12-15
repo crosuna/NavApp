@@ -6,6 +6,7 @@
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 import { Charger, data } from "./data";
+import { nominatimSearch } from "./nominatim";
 
 export type LatLng = { lat: number; lng: number };
 export type Place = LatLng & { label: string };
@@ -55,8 +56,6 @@ export async function resolvePlace(text: string): Promise<Place> {
   return text.trim() === MY_LOCATION ? currentPlace() : geocode(text);
 }
 
-let lastGeocodeAt = 0;
-
 export async function geocode(query: string): Promise<Place> {
   const q = query.trim();
   const coords = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
@@ -64,24 +63,18 @@ export async function geocode(query: string): Promise<Place> {
     return { lat: Number(coords[1]), lng: Number(coords[2]), label: q };
   }
 
-  // Nominatim usage policy: at most one request per second.
-  const wait = lastGeocodeAt + 1100 - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  lastGeocodeAt = Date.now();
-
-  const params = new URLSearchParams({
-    q,
-    format: "jsonv2",
-    limit: "1",
-    countrycodes: "us",
-    viewbox: regionViewbox(),
-    bounded: "1",
-  });
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
-    headers: HEADERS,
-  });
-  if (!res.ok) throw new Error(`Place lookup failed (${res.status})`);
-  const json = await res.json();
+  let json: any[];
+  try {
+    json = await nominatimSearch({
+      q,
+      limit: "1",
+      countrycodes: "us",
+      viewbox: regionViewbox(),
+      bounded: "1",
+    });
+  } catch (e) {
+    throw new Error(`Place lookup failed: ${e instanceof Error ? e.message : "network error"}`);
+  }
   if (!json.length) throw new Error(`No place found for "${q}" in the ${data.region.name} area`);
   const hit = json[0];
   return {

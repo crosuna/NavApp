@@ -1,12 +1,14 @@
 // Places of interest from OpenStreetMap.
 // - Brand presets marked "bundled" ship with the app (data/places.json): instant, offline.
-// - Other presets (coffee, grocery, ...) are looked up live from the
-//   Overpass API (free, fair use, often slow): only in the map area or along a route.
-// - Typed names are looked up live with Photon (fast), falling back to Overpass.
+// - Other presets (coffee, grocery, ...) are looked up live: Overpass API (complete but
+//   often slow), then Nominatim if Overpass is down. Only in the map area or along a route.
+// - Typed names: Photon (fast), then Nominatim, then the slow Overpass name search.
+// A server that just failed is skipped for a few minutes instead of being waited on again.
 import { Platform } from "react-native";
 import bundledRaw from "../data/places.json";
 import presetsRaw from "../data/place-presets.json";
 import { Bbox, Charger, inBbox } from "./data";
+import { nominatimSearch } from "./nominatim";
 import { distanceToLine, LatLng } from "./route";
 
 export type Preset = {
@@ -45,6 +47,9 @@ export type ChargerMatch = {
   measuredTo: "building" | "point";
   match: Match;
 };
+
+// partial: a server capped its answer, so some places may be missing.
+export type PoiResult = { pois: Poi[]; partial: boolean; source: string };
 
 export type SearchArea =
   | { kind: "bbox"; bbox: Bbox }
@@ -346,8 +351,7 @@ async function overpassPois(choice: PoiChoice, area: SearchArea, deadline: numbe
       lastErr = e;
     }
   }
-  const msg = lastErr instanceof Error && lastErr.name !== "AbortError" ? lastErr.message : "timed out";
-  throw new Error(`Place lookup failed: ${msg}. The free OpenStreetMap server may be busy; try again.`);
+  throw lastErr instanceof Error && lastErr.name !== "AbortError" ? lastErr : new Error("timed out");
 }
 
 function parseOverpass(json: any, fallbackName: string): Poi[] {
@@ -379,22 +383,163 @@ function parseOverpass(json: any, fallbackName: string): Poi[] {
   return out;
 }
 
-// ---------- Public API ----------
+// ---------- Nominatim (fallback) ----------
+// 40 results per request; more come by paging with exclude_place_ids. Requests are one
+// per second (usage policy), so this is capped and used only when the others fail.
 
-export async function getPois(choice: PoiChoice, area: SearchArea): Promise<Poi[]> {
-  if (choice.kind === "preset" && choice.preset.bundled) {
-    return bundledPois(choice.preset).filter((p) => inArea(p, area));
+const NOMINATIM_LIMIT = 40;
+const NOMINATIM_MAX_REQUESTS = 12;
+const NOMINATIM_MAX_PAGES = 4;
+
+// "[amenity=cafe]" for a preset whose selector is a single key=value tag.
+function nominatimTerms(choice: PoiChoice): { q: string; key: string; value: string }[] {
+  if (choice.kind === "custom") return [];
+  const out: { q: string; key: string; value: string }[] = [];
+  for (const sel of choice.preset.selectors) {
+    const m = sel.match(/^\["([^"]+)"="([^"]+)"\]$/);
+    if (m) out.push({ q: `[${m[1]}=${m[2]}]`, key: m[1], value: m[2] });
   }
-  const deadline = Date.now() + LIVE_TIMEOUT_MS;
-  if (choice.kind === "custom") {
-    // Photon first (fast); the slow Overpass regex search only if Photon is down.
-    try {
-      return await photonPois(choice.text.trim(), area, deadline);
-    } catch {
-      return overpassPois(choice, area, deadline);
+  return out;
+}
+
+function outlineFromGeojson(g: any): [number, number][] | null {
+  let ring: number[][] | undefined;
+  if (g?.type === "Polygon") ring = g.coordinates?.[0];
+  else if (g?.type === "MultiPolygon") {
+    for (const poly of g.coordinates ?? []) {
+      if (!ring || (poly[0]?.length ?? 0) > ring.length) ring = poly[0];
     }
   }
-  return overpassPois(choice, area, deadline);
+  if (!ring || ring.length < 4) return null;
+  return ring.map(([lng, lat]) => [lat, lng] as [number, number]);
+}
+
+async function nominatimPois(choice: PoiChoice, area: SearchArea, deadline: number): Promise<PoiResult> {
+  const want = choice.kind === "custom" ? normalize(choice.text) : "";
+  const terms =
+    choice.kind === "custom" ? [{ q: choice.text.trim(), key: "", value: "" }] : nominatimTerms(choice);
+  if (!terms.length || (choice.kind === "custom" && !want)) throw new Error("no fallback search");
+
+  const found = new Map<string, Poi>();
+  let requests = 0;
+  let partial = false;
+  for (const term of terms) {
+    for (const tile of searchTiles(area)) {
+      const seen: string[] = [];
+      for (let page = 0; page < NOMINATIM_MAX_PAGES; page++) {
+        if (requests >= NOMINATIM_MAX_REQUESTS || deadline - Date.now() < 2500) {
+          partial = true;
+          break;
+        }
+        requests++;
+        const params: Record<string, string> = {
+          q: term.q,
+          viewbox: [tile.west, tile.north, tile.east, tile.south].map((v) => v.toFixed(5)).join(","),
+          bounded: "1",
+          limit: String(NOMINATIM_LIMIT),
+          polygon_geojson: "1",
+          polygon_threshold: "0.00005",
+        };
+        if (seen.length) params.exclude_place_ids = seen.join(",");
+        const rows = await nominatimSearch(params, deadline - Date.now());
+        for (const r of rows) {
+          seen.push(String(r.place_id));
+          const lat = Number(r.lat);
+          const lng = Number(r.lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+          if (term.key) {
+            if (r.category !== term.key || r.type !== term.value) continue;
+          } else {
+            if (!PHOTON_TAGS.includes(r.category) || SKIP_VALUES.has(r.type)) continue;
+            if (!r.name || !` ${normalize(r.name)} `.includes(` ${want}`)) continue;
+          }
+          const id = `${r.osm_type}-${r.osm_id}`;
+          if (found.has(id)) continue;
+          const outline = r.osm_type === "node" ? null : outlineFromGeojson(r.geojson);
+          found.set(id, { id, name: r.name || choiceLabel(choice), lat, lng, outline });
+        }
+        if (rows.length < NOMINATIM_LIMIT) break;
+        if (page === NOMINATIM_MAX_PAGES - 1) partial = true;
+      }
+    }
+  }
+  return {
+    pois: mergeNearby([...found.values()].filter((p) => inArea(p, area))),
+    partial,
+    source: "Nominatim",
+  };
+}
+
+// ---------- Public API ----------
+
+const DOWN_MS = 3 * 60 * 1000;
+const downUntil = new Map<string, number>();
+
+type Attempt = { name: string; run: (deadline: number) => Promise<PoiResult>; budgetMs?: number };
+
+function friendly(e: unknown): string {
+  if (e instanceof Error) {
+    if (e.name === "AbortError" || /timed out/i.test(e.message)) return "timed out";
+    if (/failed to fetch|network request failed/i.test(e.message)) return "could not reach the server";
+    return e.message;
+  }
+  return "unknown error";
+}
+
+export async function getPois(choice: PoiChoice, area: SearchArea): Promise<PoiResult> {
+  if (choice.kind === "preset" && choice.preset.bundled) {
+    return {
+      pois: bundledPois(choice.preset).filter((p) => inArea(p, area)),
+      partial: false,
+      source: "bundled",
+    };
+  }
+
+  const overpass: Attempt = {
+    name: "overpass",
+    run: async (d) => ({ pois: await overpassPois(choice, area, d), partial: false, source: "Overpass" }),
+  };
+  const nominatim: Attempt = { name: "nominatim", run: (d) => nominatimPois(choice, area, d) };
+  const attempts: Attempt[] =
+    choice.kind === "custom"
+      ? [
+          {
+            name: "photon",
+            run: async (d) => ({
+              pois: await photonPois(choice.text.trim(), area, d),
+              partial: false,
+              source: "Photon",
+            }),
+          },
+          nominatim,
+          overpass,
+        ]
+      : nominatimTerms(choice).length
+        ? [{ ...overpass, budgetMs: 28000 }, nominatim]
+        : [overpass];
+
+  // Skip servers that failed a moment ago, unless every one of them did.
+  const now = Date.now();
+  const up = attempts.filter((a) => (downUntil.get(a.name) ?? 0) <= now);
+  const order = up.length ? up : attempts;
+
+  const deadline = now + LIVE_TIMEOUT_MS;
+  let lastErr: unknown;
+  for (const a of order) {
+    if (deadline - Date.now() < 3000) break;
+    const d = a.budgetMs ? Math.min(deadline, Date.now() + a.budgetMs) : deadline;
+    try {
+      const result = await a.run(d);
+      downUntil.delete(a.name);
+      return result;
+    } catch (e) {
+      lastErr = e;
+      downUntil.set(a.name, Date.now() + DOWN_MS);
+    }
+  }
+  throw new Error(
+    `Place lookup failed: ${friendly(lastErr)}. The free OpenStreetMap servers may be busy; try again.`
+  );
 }
 
 const R = 6371000;

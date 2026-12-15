@@ -37,7 +37,7 @@ type PlaceState =
   | { status: "zoom" }
   | { status: "loading" }
   | { status: "error"; error: string }
-  | { status: "done"; pois: Poi[]; searched: Bbox | null };
+  | { status: "done"; pois: Poi[]; searched: Bbox | null; partial: boolean };
 
 function Segmented<T extends string>({
   options,
@@ -125,8 +125,8 @@ function AppBody() {
     const id = ++lookupId.current;
     setPlace({ status: "loading" });
     try {
-      const pois = await getPois(c, area);
-      if (id === lookupId.current) setPlace({ status: "done", pois, searched });
+      const { pois, partial } = await getPois(c, area);
+      if (id === lookupId.current) setPlace({ status: "done", pois, searched, partial });
     } catch (e) {
       if (id === lookupId.current) {
         setPlace({ status: "error", error: e instanceof Error ? e.message : "Place lookup failed" });
@@ -301,6 +301,7 @@ function AppBody() {
           <Text style={[styles.statusText, { flex: 1 }]} numberOfLines={2}>
             {n} {n === 1 ? "charger" : "chargers"} next to {placeLabel}
             {route ? " along the route" : choiceIsLive(choice) ? " in the searched area" : ""}.
+            {place.partial ? " Backup search used; some places may be missing." : ""}
           </Text>
           {canSearchHere ? (
             <Pressable onPress={() => lookupHere()} hitSlop={8}>
