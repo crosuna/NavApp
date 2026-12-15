@@ -1,0 +1,1919 @@
+{
+  "generatedAt": "2026-12-15T03:52:19.071Z",
+  "region": {
+    "name": "San Diego",
+    "center": {
+      "lat": 32.7157,
+      "lng": -117.1611
+    },
+    "radiusMiles": 40
+  },
+  "thresholds": {
+    "outline": {
+      "at": 200,
+      "near": 500
+    },
+    "point": {
+      "at": 250,
+      "near": 600
+    }
+  },
+  "sources": {
+    "sites": "NREL/NLR Alternative Fuel Stations API",
+    "targets": "OpenStreetMap contributors (ODbL), via Overpass API"
+  },
+  "sites": [
+    {
+      "id": "nlr-374981",
+      "name": "1006 Mission Ave",
+      "fullName": "Oceanside, CA - Tesla Supercharger",
+      "address": "1006 Mission Ave",
+      "city": "Oceanside",
+      "zip": "92054",
+      "lat": 33.199406,
+      "lng": -117.376549,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-12-20",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-448848383",
+        "name": "Target",
+        "branch": null,
+        "address": "2267 South El Camino Real",
+        "lat": 33.18416958666667,
+        "lng": -117.33054499333335,
+        "distanceM": 4551,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-390246",
+      "name": "13584 Camino Canada",
+      "fullName": "El Cajon, CA - Tesla Supercharger",
+      "address": "13584 Camino Canada",
+      "city": "El Cajon",
+      "zip": "92021",
+      "lat": 32.826807,
+      "lng": -116.901305,
+      "stalls": 12,
+      "facilityType": "RESTAURANT",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-01-24",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-345817439",
+        "name": "Target",
+        "branch": null,
+        "address": "250 Broadway",
+        "lat": 32.81000075,
+        "lng": -116.95927564166668,
+        "distanceM": 5674,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-353805",
+      "name": "201-205 W Mission Ave",
+      "fullName": "Escondido, CA - Tesla Supercharger",
+      "address": "201-205 W Mission Ave",
+      "city": "Escondido",
+      "zip": "92025",
+      "lat": 33.129498,
+      "lng": -117.087582,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-08-09",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-102946916",
+        "name": "Target",
+        "branch": null,
+        "address": "1280 Auto Park Way",
+        "lat": 33.11347483076923,
+        "lng": -117.09918934615386,
+        "distanceM": 2016,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-375831",
+      "name": "2963 Alpine Boulevard",
+      "fullName": "Alpine, CA - Tesla Supercharger",
+      "address": "2963 Alpine Boulevard",
+      "city": "Alpine",
+      "zip": "91901",
+      "lat": 32.834058,
+      "lng": -116.749072,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-01-10",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-6537700023",
+        "name": "Target",
+        "branch": null,
+        "address": "2911 Jamacha Road",
+        "lat": 32.7384042,
+        "lng": -116.938496,
+        "distanceM": 20656,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-186866",
+      "name": "30270 CA-78",
+      "fullName": "Santa Ysabel, CA - Tesla Supercharger",
+      "address": "30270 CA-78",
+      "city": "Santa Ysabel",
+      "zip": "92070",
+      "lat": 33.109262,
+      "lng": -116.674397,
+      "stalls": 8,
+      "facilityType": "GROCERY",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2021-03-29",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-1833777990",
+        "name": "Target",
+        "branch": null,
+        "address": "280 East Via Rancho Parkway",
+        "lat": 33.0699065,
+        "lng": -117.065386,
+        "distanceM": 36687,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-221788",
+      "name": "401 Vista Village Drive",
+      "fullName": "Vista, CA - Tesla Supercharger",
+      "address": "401 Vista Village Drive",
+      "city": "Vista",
+      "zip": "92083",
+      "lat": 33.201028,
+      "lng": -117.245665,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-06-16",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-967634897",
+        "name": "Target",
+        "branch": null,
+        "address": "1751 University Drive",
+        "lat": 33.1687066,
+        "lng": -117.2151587,
+        "distanceM": 4580,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-322832",
+      "name": "437 Hwy 101",
+      "fullName": "Solana Beach, CA - Tesla Supercharger",
+      "address": "437 Hwy 101",
+      "city": "Solana Beach",
+      "zip": "92075",
+      "lat": 32.986307,
+      "lng": -117.271586,
+      "stalls": 8,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2023-12-07",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-79672151",
+        "name": "Target",
+        "branch": null,
+        "address": "1010 North El Camino Real",
+        "lat": 33.06286335555555,
+        "lng": -117.26509139722222,
+        "distanceM": 8432,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-194090",
+      "name": "563 Grand Avenue",
+      "fullName": "San Marcos, CA - Tesla Supercharger",
+      "address": "563 Grand Avenue",
+      "city": "San Marcos",
+      "zip": "92069",
+      "lat": 33.13654,
+      "lng": -117.17598,
+      "stalls": 20,
+      "facilityType": "OTHER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2021-08-17",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-974336751",
+        "name": "Target",
+        "branch": null,
+        "address": "3150 Business Park Drive",
+        "lat": 33.136486,
+        "lng": -117.2291078,
+        "distanceM": 4947,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-417540",
+      "name": "6780 Miramar Road",
+      "fullName": "San Diego, CA - 6780 Miramar Road - Tesla Supercharger",
+      "address": "6780 Miramar Rd",
+      "city": "San Diego",
+      "zip": "92121",
+      "lat": 32.878469,
+      "lng": -117.169191,
+      "stalls": 16,
+      "facilityType": "RESTAURANT",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-07-24",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-31817480",
+        "name": "Target",
+        "branch": "Mira Mesa",
+        "address": "8251 Mira Mesa Boulevard",
+        "lat": 32.91010542222222,
+        "lng": -117.14580604444444,
+        "distanceM": 4075,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-122326",
+      "name": "7710-7770 El Camino Real",
+      "fullName": "Carlsbad, CA - Tesla Supercharger",
+      "address": "7710-7770 El Camino Real",
+      "city": "Carlsbad",
+      "zip": "92009",
+      "lat": 33.084128,
+      "lng": -117.2664,
+      "stalls": 26,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2018-09-27",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-79672151",
+        "name": "Target",
+        "branch": null,
+        "address": "1010 North El Camino Real",
+        "lat": 33.06286335555555,
+        "lng": -117.26509139722222,
+        "distanceM": 2320,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-390477",
+      "name": "8344 Clairemont Mesa Boulevard",
+      "fullName": "San Diego, CA - 8344 Clairemont Mesa Boulevard - Tesla Supercharger",
+      "address": "8344 Clairemont Mesa Blvd",
+      "city": "San Diego",
+      "zip": "92111",
+      "lat": 32.83317,
+      "lng": -117.144773,
+      "stalls": 16,
+      "facilityType": "GROCERY",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-03-07",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-597022846",
+        "name": "Target",
+        "branch": null,
+        "address": "8001 Othello Avenue",
+        "lat": 32.8164498,
+        "lng": -117.1510149,
+        "distanceM": 1949,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-212747",
+      "name": "8555 Fletcher Parkway",
+      "fullName": "La Mesa, CA - Tesla Supercharger",
+      "address": "8555 Fletcher Parkway",
+      "city": "La Mesa",
+      "zip": "91942",
+      "lat": 32.780967,
+      "lng": -117.013486,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-03-18",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "at",
+      "nearestTarget": {
+        "id": "osm-way-58672115",
+        "name": "Target",
+        "branch": null,
+        "address": "5500 Grossmont Center Drive",
+        "lat": 32.77927291666666,
+        "lng": -117.01287909166668,
+        "distanceM": 160,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-165121",
+      "name": "910 Eastlake Parkway",
+      "fullName": "Chula Vista, CA - Tesla Supercharger",
+      "address": "910 Eastlake Parkway",
+      "city": "Chula Vista",
+      "zip": "91914",
+      "lat": 32.649247,
+      "lng": -116.967661,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2020-08-04",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "at",
+      "nearestTarget": {
+        "id": "osm-way-492855378",
+        "name": "Target",
+        "branch": null,
+        "address": "910 Eastlake Parkway",
+        "lat": 32.65066905,
+        "lng": -116.968059,
+        "distanceM": 129,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-333475",
+      "name": "9332 Clairemont Mesa Boulevard",
+      "fullName": "San Diego, CA - 9332 Clairemont Mesa Boulevard - Tesla Supercharger",
+      "address": "9332  Clairemont Mesa Blvd",
+      "city": "San Diego",
+      "zip": "92123",
+      "lat": 32.83264,
+      "lng": -117.128417,
+      "stalls": 16,
+      "facilityType": "OTHER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-04-16",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-597022846",
+        "name": "Target",
+        "branch": null,
+        "address": "8001 Othello Avenue",
+        "lat": 32.8164498,
+        "lng": -117.1510149,
+        "distanceM": 2775,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-102061",
+      "name": "A Street",
+      "fullName": "San Diego, CA - A Street - Tesla Supercharger",
+      "address": "1350 6th Avenue",
+      "city": "San Diego",
+      "zip": "92101",
+      "lat": 32.719544,
+      "lng": -117.159512,
+      "stalls": 16,
+      "facilityType": null,
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2018-06-26",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-614552587",
+        "name": "Target",
+        "branch": null,
+        "address": "3030 Grape Street",
+        "lat": 32.726799920000005,
+        "lng": -117.12879507999999,
+        "distanceM": 2958,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-169470",
+      "name": "Balboa Ave",
+      "fullName": "San Diego, CA - Balboa Ave - Tesla Supercharger",
+      "address": "5617 Balboa Avenue",
+      "city": "San Diego",
+      "zip": "92111",
+      "lat": 32.819676,
+      "lng": -117.179683,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2020-11-18",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "near",
+      "nearestTarget": {
+        "id": "osm-way-176913267",
+        "name": "Target",
+        "branch": null,
+        "address": "5680 Balboa Avenue",
+        "lat": 32.82207823076923,
+        "lng": -117.17854783846154,
+        "distanceM": 259,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-224992",
+      "name": "Camino De La Plaza",
+      "fullName": "San Diego, CA - Camino De La Plaza - Tesla Supercharger",
+      "address": "4211 Camino De La Plaza",
+      "city": "San Diego",
+      "zip": "92173",
+      "lat": 32.545149,
+      "lng": -117.040075,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-07-25",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-6072210177",
+        "name": "Target",
+        "branch": null,
+        "address": "1240 Broadway",
+        "lat": 32.6046346,
+        "lng": -117.0806086,
+        "distanceM": 7627,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-117724",
+      "name": "Camino Del Sur",
+      "fullName": "San Diego, CA - Camino Del Sur - Tesla Supercharger",
+      "address": "17170 Camino Del Sur",
+      "city": "San Diego",
+      "zip": "92127",
+      "lat": 33.019981,
+      "lng": -117.126336,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2019-01-11",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "at",
+      "nearestTarget": {
+        "id": "osm-way-531739220",
+        "name": "Target",
+        "branch": null,
+        "address": "17170 Camino Del Sur",
+        "lat": 33.01955882222222,
+        "lng": -117.1253743111111,
+        "distanceM": 36,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-218071",
+      "name": "Carmel Mountain Road",
+      "fullName": "San Diego, CA - Carmel Mountain Road - Tesla Supercharger",
+      "address": "4639 Carmel Mountain Road",
+      "city": "San Diego",
+      "zip": "92130",
+      "lat": 32.921312,
+      "lng": -117.215115,
+      "stalls": 24,
+      "facilityType": "OTHER",
+      "status": "E",
+      "hours": "6:00am-12:00am daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-05-10",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-8038972791",
+        "name": "Target",
+        "branch": null,
+        "address": "9500 Gilman Drive",
+        "lat": 32.8793731,
+        "lng": -117.237052,
+        "distanceM": 5093,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-461485",
+      "name": "Casino Connection",
+      "fullName": "Casino Connection - Tesla Supercharger (Charge & Go)",
+      "address": "385 S Marshall Ave",
+      "city": "El Cajon",
+      "zip": "92020",
+      "lat": 32.7916296,
+      "lng": -116.9753843,
+      "stalls": 12,
+      "facilityType": "OTHER",
+      "status": "E",
+      "hours": "24 hours daily",
+      "pricing": "$0.69 per kWh",
+      "connectors": [
+        "J1772COMBO",
+        "TESLA"
+      ],
+      "openDate": "2026-06-19",
+      "lastConfirmed": "2026-07-15",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-345817439",
+        "name": "Target",
+        "branch": null,
+        "address": "250 Broadway",
+        "lat": 32.81000075,
+        "lng": -116.95927564166668,
+        "distanceM": 2444,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-238585",
+      "name": "Clairemont Mesa Boulevard",
+      "fullName": "San Diego, CA - Clairemont Mesa Boulevard - Tesla Supercharger",
+      "address": "7373  Clairemont Mesa Boulevard",
+      "city": "San Diego",
+      "zip": "92111",
+      "lat": 32.831702,
+      "lng": -117.159438,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-12-21",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-597022846",
+        "name": "Target",
+        "branch": null,
+        "address": "8001 Othello Avenue",
+        "lat": 32.8164498,
+        "lng": -117.1510149,
+        "distanceM": 1870,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-476081",
+      "name": "El Camino Promenade",
+      "fullName": "El Camino Promenade - Tesla Supercharger",
+      "address": "204 N El Camino Real",
+      "city": "Encinitas",
+      "zip": "92024",
+      "lat": 33.050576,
+      "lng": -117.261607,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily",
+      "pricing": "$0.72 per kWh",
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2026-12-04",
+      "lastConfirmed": "2026-12-11",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-79672151",
+        "name": "Target",
+        "branch": null,
+        "address": "1010 North El Camino Real",
+        "lat": 33.06286335555555,
+        "lng": -117.26509139722222,
+        "distanceM": 1302,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-351253",
+      "name": "Encinitas Boulevard",
+      "fullName": "Encinitas, CA - Encinitas Boulevard - Tesla Supercharger",
+      "address": "1302 Encinitas Blvd",
+      "city": "Encinitas",
+      "zip": "92024",
+      "lat": 33.046406,
+      "lng": -117.26254,
+      "stalls": 8,
+      "facilityType": null,
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-07-15",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-79672151",
+        "name": "Target",
+        "branch": null,
+        "address": "1010 North El Camino Real",
+        "lat": 33.06286335555555,
+        "lng": -117.26509139722222,
+        "distanceM": 1742,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-353807",
+      "name": "Fenton Parkway",
+      "fullName": "San Diego, CA - Fenton Parkway - Tesla Supercharger",
+      "address": "2149 Fenton Parkway",
+      "city": "San Diego",
+      "zip": "92108",
+      "lat": 32.78151,
+      "lng": -117.127781,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-08-13",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-371170407",
+        "name": "Target",
+        "branch": null,
+        "address": "1288 Camino Del Rio North",
+        "lat": 32.7679184,
+        "lng": -117.1505136,
+        "distanceM": 2608,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-117730",
+      "name": "Friars Road",
+      "fullName": "San Diego, CA - Friars Road - Tesla Supercharger",
+      "address": "7007 Friars Road",
+      "city": "San Diego",
+      "zip": "92108",
+      "lat": 32.768384,
+      "lng": -117.163116,
+      "stalls": 48,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2019-01-31",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-371170407",
+        "name": "Target",
+        "branch": null,
+        "address": "1288 Camino Del Rio North",
+        "lat": 32.7679184,
+        "lng": -117.1505136,
+        "distanceM": 1179,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-252512",
+      "name": "Genesee Avenue",
+      "fullName": "San Diego, CA - Genesee Avenue - Tesla Supercharger",
+      "address": "4340 Genesee Avenue",
+      "city": "San Diego",
+      "zip": "92117",
+      "lat": 32.821683,
+      "lng": -117.184309,
+      "stalls": 8,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2023-01-24",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "near",
+      "nearestTarget": {
+        "id": "osm-way-176913267",
+        "name": "Target",
+        "branch": null,
+        "address": "5680 Balboa Avenue",
+        "lat": 32.82207823076923,
+        "lng": -117.17854783846154,
+        "distanceM": 453,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-470551",
+      "name": "Grand Plaza",
+      "fullName": "Grand Plaza - Tesla Supercharger",
+      "address": "101-197 S Las Posas Rd",
+      "city": "San Marcos",
+      "zip": "92078",
+      "lat": 33.140614,
+      "lng": -117.191819,
+      "stalls": 24,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily",
+      "pricing": "$0.60 per kWh",
+      "connectors": [
+        "J1772COMBO",
+        "TESLA"
+      ],
+      "openDate": "2026-09-25",
+      "lastConfirmed": "2026-10-13",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-974336751",
+        "name": "Target",
+        "branch": null,
+        "address": "3150 Business Park Drive",
+        "lat": 33.136486,
+        "lng": -117.2291078,
+        "distanceM": 3502,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-469850",
+      "name": "Jimmy John's",
+      "fullName": "Jimmy John's - Tesla Supercharger",
+      "address": "815 Birmingham Dr",
+      "city": "Cardiff",
+      "zip": "92007",
+      "lat": 33.025872,
+      "lng": -117.273378,
+      "stalls": 12,
+      "facilityType": "RESTAURANT",
+      "status": "E",
+      "hours": "24 hours daily",
+      "pricing": "$0.60 per kWh",
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2026-09-18",
+      "lastConfirmed": "2026-10-13",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-79672151",
+        "name": "Target",
+        "branch": null,
+        "address": "1010 North El Camino Real",
+        "lat": 33.06286335555555,
+        "lng": -117.26509139722222,
+        "distanceM": 4085,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-462297",
+      "name": "Manolo Farmers Market",
+      "fullName": "Manolo Farmers Market - Tesla Supercharger (Manolo Market)",
+      "address": "1860 Coronado Ave",
+      "city": "San Diego",
+      "zip": "92154",
+      "lat": 32.57806677,
+      "lng": -117.0930612,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily",
+      "pricing": "$0.55 per kWh",
+      "connectors": [
+        "J1772COMBO",
+        "TESLA"
+      ],
+      "openDate": "2026-06-26",
+      "lastConfirmed": "2026-07-15",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-6072210177",
+        "name": "Target",
+        "branch": null,
+        "address": "1240 Broadway",
+        "lat": 32.6046346,
+        "lng": -117.0806086,
+        "distanceM": 3176,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-468053",
+      "name": "Mershops North County Mall",
+      "fullName": "Mershops North County Mall - Tesla Supercharger",
+      "address": "272 E Via Rancho Pkwy",
+      "city": "Escondido",
+      "zip": "92025",
+      "lat": 33.072272,
+      "lng": -117.065071,
+      "stalls": 28,
+      "facilityType": "SHOPPING_MALL",
+      "status": "E",
+      "hours": "24 hours daily",
+      "pricing": "$0.71 per kWh",
+      "connectors": [
+        "J1772COMBO",
+        "TESLA"
+      ],
+      "openDate": "2026-09-04",
+      "lastConfirmed": "2026-10-13",
+      "targetMatch": "near",
+      "nearestTarget": {
+        "id": "osm-node-1833777990",
+        "name": "Target",
+        "branch": null,
+        "address": "280 East Via Rancho Parkway",
+        "lat": 33.0699065,
+        "lng": -117.065386,
+        "distanceM": 265,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-194069",
+      "name": "Mira Mesa Boulevard",
+      "fullName": "San Diego, CA - Mira Mesa Boulevard - Tesla Supercharger",
+      "address": "8251 Mira Mesa Boulevard",
+      "city": "San Diego",
+      "zip": "92126",
+      "lat": 32.911672,
+      "lng": -117.14568,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2021-07-12",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "at",
+      "nearestTarget": {
+        "id": "osm-way-31817480",
+        "name": "Target",
+        "branch": "Mira Mesa",
+        "address": "8251 Mira Mesa Boulevard",
+        "lat": 32.91010542222222,
+        "lng": -117.14580604444444,
+        "distanceM": 104,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-372614",
+      "name": "Miramar Road",
+      "fullName": "San Diego, CA - Miramar Road - Tesla Supercharger",
+      "address": "7310 Miramar Rd",
+      "city": "San Diego",
+      "zip": "92126",
+      "lat": 32.882921,
+      "lng": -117.155168,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-12-05",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-31817480",
+        "name": "Target",
+        "branch": "Mira Mesa",
+        "address": "8251 Mira Mesa Boulevard",
+        "lat": 32.91010542222222,
+        "lng": -117.14580604444444,
+        "distanceM": 3097,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-417113",
+      "name": "Mission Ave",
+      "fullName": "Oceanside, CA - Mission Ave - Tesla Supercharger",
+      "address": "1527 Mission Ave",
+      "city": "Oceanside",
+      "zip": "92057",
+      "lat": 33.200675,
+      "lng": -117.36856,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-07-21",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-448848383",
+        "name": "Target",
+        "branch": null,
+        "address": "2267 South El Camino Real",
+        "lat": 33.18416958666667,
+        "lng": -117.33054499333335,
+        "distanceM": 3928,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-221780",
+      "name": "Mission Center Road",
+      "fullName": "San Diego, CA - Mission Center Road - Tesla Supercharger",
+      "address": "5680 Mission Center Road",
+      "city": "San Diego",
+      "zip": "92108",
+      "lat": 32.776404,
+      "lng": -117.155156,
+      "stalls": 10,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-06-10",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-371170407",
+        "name": "Target",
+        "branch": null,
+        "address": "1288 Camino Del Rio North",
+        "lat": 32.7679184,
+        "lng": -117.1505136,
+        "distanceM": 1039,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-404785",
+      "name": "Morena Blvd",
+      "fullName": "San Diego, CA - Morena Blvd - Tesla Supercharger",
+      "address": "845 Morena Blvd",
+      "city": "San Diego",
+      "zip": "92110",
+      "lat": 32.764923,
+      "lng": -117.197591,
+      "stalls": 16,
+      "facilityType": "RESTAURANT",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-06-24",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-6901071715",
+        "name": "Target",
+        "branch": null,
+        "address": "3245 Sports Arena Boulevard",
+        "lat": 32.7514845,
+        "lng": -117.2096695,
+        "distanceM": 1873,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-421306",
+      "name": "N Broadway",
+      "fullName": "Chula Vista, CA - N Broadway - Tesla Supercharger",
+      "address": "59 North Broadway",
+      "city": "Chula Vista",
+      "zip": "91910",
+      "lat": 32.650582,
+      "lng": -117.094907,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-08-27",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-4777310797",
+        "name": "Target",
+        "branch": null,
+        "address": "3060 Plaza Bonita Road",
+        "lat": 32.6539007,
+        "lng": -117.0653424,
+        "distanceM": 2792,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-422985",
+      "name": "N El Camino Real",
+      "fullName": "Encinitas, CA - N El Camino Real - Tesla Supercharger",
+      "address": "1046 North El Camino Real",
+      "city": "Encinitas",
+      "zip": "92024",
+      "lat": 33.068216,
+      "lng": -117.267058,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-09-24",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-79672151",
+        "name": "Target",
+        "branch": null,
+        "address": "1010 North El Camino Real",
+        "lat": 33.06286335555555,
+        "lng": -117.26509139722222,
+        "distanceM": 570,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-418083",
+      "name": "National Ave",
+      "fullName": "San Diego, CA - National Ave - Tesla Supercharger",
+      "address": "2890 National Ave",
+      "city": "San Diego",
+      "zip": "92113",
+      "lat": 32.696385,
+      "lng": -117.132024,
+      "stalls": 8,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-08-13",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-614552587",
+        "name": "Target",
+        "branch": null,
+        "address": "3030 Grape Street",
+        "lat": 32.726799920000005,
+        "lng": -117.12879507999999,
+        "distanceM": 3377,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-321146",
+      "name": "Navajo Road",
+      "fullName": "San Diego, CA - Navajo Road - Tesla Supercharger",
+      "address": "8766 Navajo Rd",
+      "city": "San Diego",
+      "zip": "92119",
+      "lat": 32.804093,
+      "lng": -117.009022,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2023-11-20",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-58672115",
+        "name": "Target",
+        "branch": null,
+        "address": "5500 Grossmont Center Drive",
+        "lat": 32.77927291666666,
+        "lng": -117.01287909166668,
+        "distanceM": 2727,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-194089",
+      "name": "Paseo Del Norte",
+      "fullName": "Carlsbad, CA - Paseo Del Norte - Tesla Supercharger",
+      "address": "5620 Paseo Del Norte",
+      "city": "Carlsbad",
+      "zip": "92008",
+      "lat": 33.124747,
+      "lng": -117.319272,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2021-08-16",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-448848383",
+        "name": "Target",
+        "branch": null,
+        "address": "2267 South El Camino Real",
+        "lat": 33.18416958666667,
+        "lng": -117.33054499333335,
+        "distanceM": 6636,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-395879",
+      "name": "Regents Road",
+      "fullName": "San Diego, CA - Regents Road - Tesla Supercharger",
+      "address": "7708 Regents Road",
+      "city": "San Diego",
+      "zip": "92122",
+      "lat": 32.862074,
+      "lng": -117.224863,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-05-13",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-8038972791",
+        "name": "Target",
+        "branch": null,
+        "address": "9500 Gilman Drive",
+        "lat": 32.8793731,
+        "lng": -117.237052,
+        "distanceM": 2235,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-416452",
+      "name": "Rio San Diego Drive",
+      "fullName": "San Diego, CA - Rio San Diego Drive - Tesla Supercharger",
+      "address": "8730 Rio San Diego Dr",
+      "city": "San Diego",
+      "zip": "92108",
+      "lat": 32.776427,
+      "lng": -117.143863,
+      "stalls": 40,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-07-11",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-371170407",
+        "name": "Target",
+        "branch": null,
+        "address": "1288 Camino Del Rio North",
+        "lat": 32.7679184,
+        "lng": -117.1505136,
+        "distanceM": 1132,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-391768",
+      "name": "Rosecrans St",
+      "fullName": "San Diego, CA - Rosecrans St - Tesla Supercharger",
+      "address": "3550 Rosecrans St",
+      "city": "San Diego",
+      "zip": "92110",
+      "lat": 32.750819,
+      "lng": -117.207053,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-04-30",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "near",
+      "nearestTarget": {
+        "id": "osm-node-6901071715",
+        "name": "Target",
+        "branch": null,
+        "address": "3245 Sports Arena Boulevard",
+        "lat": 32.7514845,
+        "lng": -117.2096695,
+        "distanceM": 256,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-201301",
+      "name": "Scripps Poway Parkway",
+      "fullName": "San Diego, CA - Scripps Poway Parkway - Tesla Supercharger",
+      "address": "10555 Scripps Poway Parkway",
+      "city": "San Diego",
+      "zip": "92131",
+      "lat": 32.936302,
+      "lng": -117.09948,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2021-11-09",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-31817480",
+        "name": "Target",
+        "branch": "Mira Mesa",
+        "address": "8251 Mira Mesa Boulevard",
+        "lat": 32.91010542222222,
+        "lng": -117.14580604444444,
+        "distanceM": 5157,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-254405",
+      "name": "Showroom Place",
+      "fullName": "Chula Vista, CA - Showroom Place - Tesla Supercharger",
+      "address": "881 Showroom Pl",
+      "city": "Chula Vista",
+      "zip": "91914",
+      "lat": 32.650322,
+      "lng": -116.954361,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2023-02-21",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-492855378",
+        "name": "Target",
+        "branch": null,
+        "address": "910 Eastlake Parkway",
+        "lat": 32.65066905,
+        "lng": -116.968059,
+        "distanceM": 1184,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-237667",
+      "name": "Telegraph Canyon Road",
+      "fullName": "Chula Vista, CA - Telegraph Canyon Road - Tesla Supercharger",
+      "address": "505 Telegraph Canyon Road",
+      "city": "Chula Vista",
+      "zip": "91910",
+      "lat": 32.6289,
+      "lng": -117.041321,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-12-04",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-4777310797",
+        "name": "Target",
+        "branch": null,
+        "address": "3060 Plaza Bonita Road",
+        "lat": 32.6539007,
+        "lng": -117.0653424,
+        "distanceM": 3576,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-456076",
+      "name": "The Shops at San Miguel Ranch",
+      "fullName": "The Shops at San Miguel Ranch - Tesla Supercharger",
+      "address": "2310 Proctor Valley Rd",
+      "city": "Chula Vista",
+      "zip": "91914",
+      "lat": 32.660578,
+      "lng": -116.969464,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily",
+      "pricing": "$0.50 per kWh",
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2026-03-20",
+      "lastConfirmed": "2026-10-13",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-492855378",
+        "name": "Target",
+        "branch": null,
+        "address": "910 Eastlake Parkway",
+        "lat": 32.65066905,
+        "lng": -116.968059,
+        "distanceM": 1033,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-218066",
+      "name": "Truxtun Road",
+      "fullName": "San Diego, CA - Truxtun Road - Tesla Supercharger",
+      "address": "2495 Truxtun Road",
+      "city": "San Diego",
+      "zip": "92106",
+      "lat": 32.738028,
+      "lng": -117.216111,
+      "stalls": 24,
+      "facilityType": "OTHER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2022-05-06",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-6901071715",
+        "name": "Target",
+        "branch": null,
+        "address": "3245 Sports Arena Boulevard",
+        "lat": 32.7514845,
+        "lng": -117.2096695,
+        "distanceM": 1613,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-322286",
+      "name": "University Drive",
+      "fullName": "Vista, CA - University Drive - Tesla Supercharger",
+      "address": "1861 University Dr",
+      "city": "Vista",
+      "zip": "92081",
+      "lat": 33.17003,
+      "lng": -117.219036,
+      "stalls": 20,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2023-12-07",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "near",
+      "nearestTarget": {
+        "id": "osm-node-967634897",
+        "name": "Target",
+        "branch": null,
+        "address": "1751 University Drive",
+        "lat": 33.1687066,
+        "lng": -117.2151587,
+        "distanceM": 390,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-261452",
+      "name": "Van Allen Way",
+      "fullName": "Carlsbad, CA - Van Allen Way - Tesla Supercharger",
+      "address": "5806 Van Allen Way",
+      "city": "Carlsbad",
+      "zip": "92008",
+      "lat": 33.135097,
+      "lng": -117.287944,
+      "stalls": 8,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2023-05-04",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-974336751",
+        "name": "Target",
+        "branch": null,
+        "address": "3150 Business Park Drive",
+        "lat": 33.136486,
+        "lng": -117.2291078,
+        "distanceM": 5481,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-372612",
+      "name": "Villa La Jolla Drive",
+      "fullName": "San Diego, CA - Villa La Jolla Drive - Tesla Supercharger",
+      "address": "8657 Villa La Jolla Drive",
+      "city": "San Diego",
+      "zip": "92037",
+      "lat": 32.86577,
+      "lng": -117.232978,
+      "stalls": 16,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. Open to Teslas only.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-12-04",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-node-8038972791",
+        "name": "Target",
+        "branch": null,
+        "address": "9500 Gilman Drive",
+        "lat": 32.8793731,
+        "lng": -117.237052,
+        "distanceM": 1560,
+        "measuredTo": "point"
+      }
+    },
+    {
+      "id": "nlr-349540",
+      "name": "Village Way",
+      "fullName": "San Diego, CA - Village Way - Tesla Supercharger",
+      "address": "6030 Village Way",
+      "city": "San Diego",
+      "zip": "92130",
+      "lat": 32.963303,
+      "lng": -117.189419,
+      "stalls": 12,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2024-06-20",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-31817480",
+        "name": "Target",
+        "branch": "Mira Mesa",
+        "address": "8251 Mira Mesa Boulevard",
+        "lat": 32.91010542222222,
+        "lng": -117.14580604444444,
+        "distanceM": 7081,
+        "measuredTo": "building"
+      }
+    },
+    {
+      "id": "nlr-446598",
+      "name": "Vista Way",
+      "fullName": "Oceanside, CA - Vista Way - Tesla Supercharger",
+      "address": "2170 Vista Way",
+      "city": "Oceanside",
+      "zip": "92054",
+      "lat": 33.182003,
+      "lng": -117.342624,
+      "stalls": 24,
+      "facilityType": "SHOPPING_CENTER",
+      "status": "E",
+      "hours": "24 hours daily. NACS partner enabled.",
+      "pricing": null,
+      "connectors": [
+        "TESLA"
+      ],
+      "openDate": "2025-11-20",
+      "lastConfirmed": "2026-06-18",
+      "targetMatch": "none",
+      "nearestTarget": {
+        "id": "osm-way-448848383",
+        "name": "Target",
+        "branch": null,
+        "address": "2267 South El Camino Real",
+        "lat": 33.18416958666667,
+        "lng": -117.33054499333335,
+        "distanceM": 1111,
+        "measuredTo": "building"
+      }
+    }
+  ],
+  "targets": [
+    {
+      "id": "osm-node-371170407",
+      "name": "Target",
+      "branch": null,
+      "address": "1288 Camino Del Rio North",
+      "city": "San Diego",
+      "lat": 32.7679184,
+      "lng": -117.1505136
+    },
+    {
+      "id": "osm-node-596802559",
+      "name": "Target",
+      "branch": null,
+      "address": "443 College Boulevard",
+      "city": "Oceanside",
+      "lat": 33.247039,
+      "lng": -117.293228
+    },
+    {
+      "id": "osm-node-597022846",
+      "name": "Target",
+      "branch": null,
+      "address": "8001 Othello Avenue",
+      "city": "San Diego",
+      "lat": 32.8164498,
+      "lng": -117.1510149
+    },
+    {
+      "id": "osm-node-597168703",
+      "name": "Target",
+      "branch": null,
+      "address": "3029 University Avenue",
+      "city": "San Diego",
+      "lat": 32.748369,
+      "lng": -117.128943
+    },
+    {
+      "id": "osm-node-967634897",
+      "name": "Target",
+      "branch": null,
+      "address": "1751 University Drive",
+      "city": "Vista",
+      "lat": 33.1687066,
+      "lng": -117.2151587
+    },
+    {
+      "id": "osm-node-974336751",
+      "name": "Target",
+      "branch": null,
+      "address": "3150 Business Park Drive",
+      "city": "Vista",
+      "lat": 33.136486,
+      "lng": -117.2291078
+    },
+    {
+      "id": "osm-node-1833777990",
+      "name": "Target",
+      "branch": null,
+      "address": "280 East Via Rancho Parkway",
+      "city": "Escondido",
+      "lat": 33.0699065,
+      "lng": -117.065386
+    },
+    {
+      "id": "osm-node-4777310797",
+      "name": "Target",
+      "branch": null,
+      "address": "3060 Plaza Bonita Road",
+      "city": "National City",
+      "lat": 32.6539007,
+      "lng": -117.0653424
+    },
+    {
+      "id": "osm-node-6072210177",
+      "name": "Target",
+      "branch": null,
+      "address": "1240 Broadway",
+      "city": "Chula Vista",
+      "lat": 32.6046346,
+      "lng": -117.0806086
+    },
+    {
+      "id": "osm-node-6537700023",
+      "name": "Target",
+      "branch": null,
+      "address": "2911 Jamacha Road",
+      "city": "El Cajon",
+      "lat": 32.7384042,
+      "lng": -116.938496
+    },
+    {
+      "id": "osm-node-6901071715",
+      "name": "Target",
+      "branch": null,
+      "address": "3245 Sports Arena Boulevard",
+      "city": "San Diego",
+      "lat": 32.7514845,
+      "lng": -117.2096695
+    },
+    {
+      "id": "osm-node-8038972791",
+      "name": "Target",
+      "branch": null,
+      "address": "9500 Gilman Drive",
+      "city": "La Jolla",
+      "lat": 32.8793731,
+      "lng": -117.237052
+    },
+    {
+      "id": "osm-node-8148531449",
+      "name": "Target",
+      "branch": null,
+      "address": "Newport Avenue",
+      "city": "San Diego",
+      "lat": 32.7456028,
+      "lng": -117.248475
+    },
+    {
+      "id": "osm-node-9408869066",
+      "name": "Target",
+      "branch": null,
+      "address": "935 Sweetwater Road",
+      "city": "Spring Valley",
+      "lat": 32.7133902,
+      "lng": -117.0110749
+    },
+    {
+      "id": "osm-way-31810521",
+      "name": "Target",
+      "branch": null,
+      "address": "3424 College Grove Drive",
+      "city": "San Diego",
+      "lat": 32.74074248636364,
+      "lng": -117.0552796090909
+    },
+    {
+      "id": "osm-way-31817480",
+      "name": "Target",
+      "branch": "Mira Mesa",
+      "address": "8251 Mira Mesa Boulevard",
+      "city": "San Diego",
+      "lat": 32.91010542222222,
+      "lng": -117.14580604444444
+    },
+    {
+      "id": "osm-way-58672115",
+      "name": "Target",
+      "branch": null,
+      "address": "5500 Grossmont Center Drive",
+      "city": "La Mesa",
+      "lat": 32.77927291666666,
+      "lng": -117.01287909166668
+    },
+    {
+      "id": "osm-way-79672151",
+      "name": "Target",
+      "branch": null,
+      "address": "1010 North El Camino Real",
+      "city": "Encinitas",
+      "lat": 33.06286335555555,
+      "lng": -117.26509139722222
+    },
+    {
+      "id": "osm-way-100402408",
+      "name": "Target",
+      "branch": "Poway",
+      "address": "14823 Pomerado Road",
+      "city": "Poway",
+      "lat": 32.98046201304348,
+      "lng": -117.06044372173913
+    },
+    {
+      "id": "osm-way-102946916",
+      "name": "Target",
+      "branch": null,
+      "address": "1280 Auto Park Way",
+      "city": "Escondido",
+      "lat": 33.11347483076923,
+      "lng": -117.09918934615386
+    },
+    {
+      "id": "osm-way-176913267",
+      "name": "Target",
+      "branch": null,
+      "address": "5680 Balboa Avenue",
+      "city": "San Diego",
+      "lat": 32.82207823076923,
+      "lng": -117.17854783846154
+    },
+    {
+      "id": "osm-way-225770659",
+      "name": "Target",
+      "branch": null,
+      "address": "9846 Mission Gorge Road",
+      "city": "Santee",
+      "lat": 32.84223355333333,
+      "lng": -116.98245908999999
+    },
+    {
+      "id": "osm-way-345817439",
+      "name": "Target",
+      "branch": null,
+      "address": "250 Broadway",
+      "city": "El Cajon",
+      "lat": 32.81000075,
+      "lng": -116.95927564166668
+    },
+    {
+      "id": "osm-way-448848383",
+      "name": "Target",
+      "branch": null,
+      "address": "2267 South El Camino Real",
+      "city": "Oceanside",
+      "lat": 33.18416958666667,
+      "lng": -117.33054499333335
+    },
+    {
+      "id": "osm-way-492855378",
+      "name": "Target",
+      "branch": null,
+      "address": "910 Eastlake Parkway",
+      "city": "Chula Vista",
+      "lat": 32.65066905,
+      "lng": -116.968059
+    },
+    {
+      "id": "osm-way-531739220",
+      "name": "Target",
+      "branch": null,
+      "address": "17170 Camino Del Sur",
+      "city": "San Diego",
+      "lat": 33.01955882222222,
+      "lng": -117.1253743111111
+    },
+    {
+      "id": "osm-way-614552587",
+      "name": "Target",
+      "branch": null,
+      "address": "3030 Grape Street",
+      "city": "San Diego",
+      "lat": 32.726799920000005,
+      "lng": -117.12879507999999
+    }
+  ]
+}

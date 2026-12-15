@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+
+# Raw Google Places responses (Google terms limit caching)
+docs/test-results/
+
+# Not tracked (by choice): Markdown docs and Claude files
+*.md
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
