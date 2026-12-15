@@ -1,7 +1,8 @@
 // Places of interest from OpenStreetMap.
 // - Brand presets marked "bundled" ship with the app (data/places.json): instant, offline.
-// - Other presets (coffee, grocery, ...) and typed searches are looked up live from the
+// - Other presets (coffee, grocery, ...) are looked up live from the
 //   Overpass API (free, fair use, often slow): only in the map area or along a route.
+// - Typed names are looked up live with Photon (fast), falling back to Overpass.
 import { Platform } from "react-native";
 import bundledRaw from "../data/places.json";
 import presetsRaw from "../data/place-presets.json";
@@ -149,17 +150,179 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
   }
 }
 
-async function livePois(choice: PoiChoice, area: SearchArea): Promise<Poi[]> {
+// ---------- Typed search: Photon ----------
+// Photon (photon.komoot.io) is a free OSM text-search service that answers in about a
+// second, where an Overpass regex name search often times out. It returns at most 50
+// results per request ranked by relevance, so the area is split into tiles: a route into
+// chunks along its length, and any tile that comes back full into four smaller ones.
+// It is a shared free service, so requests are capped and run two at a time; if one fails
+// the search stops at once and falls back to Overpass with the time that is left.
+
+const PHOTON_URL = "https://photon.komoot.io/api/";
+const PHOTON_LIMIT = 50;
+const PHOTON_MAX_REQUESTS = 24;
+const PHOTON_CONCURRENCY = 2;
+const PHOTON_REQUEST_MS = 8000;
+const PHOTON_MAX_DEPTH = 3;
+const ROUTE_CHUNK_M = 30000;
+// Only kinds of places people stop at; skips streets, buildings, childcare named "Sprouts" etc.
+const PHOTON_TAGS = ["shop", "amenity", "leisure", "tourism"];
+const SKIP_VALUES = new Set(["parking", "parking_space", "childcare", "kindergarten", "school", "vacant"]);
+
+function normalize(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function expandBbox(b: Bbox, meters: number): Bbox {
+  const dLat = meters / 111320;
+  const dLng = meters / (111320 * Math.max(0.2, Math.cos(toRad((b.south + b.north) / 2))));
+  return { south: b.south - dLat, west: b.west - dLng, north: b.north + dLat, east: b.east + dLng };
+}
+
+function bboxOf(points: LatLng[]): Bbox {
+  const b = { south: Infinity, west: Infinity, north: -Infinity, east: -Infinity };
+  for (const p of points) {
+    b.south = Math.min(b.south, p.lat);
+    b.north = Math.max(b.north, p.lat);
+    b.west = Math.min(b.west, p.lng);
+    b.east = Math.max(b.east, p.lng);
+  }
+  return b;
+}
+
+function searchTiles(area: SearchArea): Bbox[] {
+  if (area.kind === "bbox") return [area.bbox];
+  const tiles: Bbox[] = [];
+  let chunk: LatLng[] = [area.line[0]];
+  let run = 0;
+  for (let i = 1; i < area.line.length; i++) {
+    run += pointMeters(area.line[i - 1], area.line[i]);
+    chunk.push(area.line[i]);
+    if (run >= ROUTE_CHUNK_M || i === area.line.length - 1) {
+      tiles.push(expandBbox(bboxOf(chunk), area.radiusM));
+      chunk = [area.line[i]];
+      run = 0;
+    }
+  }
+  if (!tiles.length) tiles.push(expandBbox(bboxOf(area.line), area.radiusM));
+  return tiles;
+}
+
+function quarters(b: Bbox): Bbox[] {
+  const midLat = (b.south + b.north) / 2;
+  const midLng = (b.west + b.east) / 2;
+  return [
+    { south: b.south, west: b.west, north: midLat, east: midLng },
+    { south: b.south, west: midLng, north: midLat, east: b.east },
+    { south: midLat, west: b.west, north: b.north, east: midLng },
+    { south: midLat, west: midLng, north: b.north, east: b.east },
+  ];
+}
+
+async function photonTile(text: string, b: Bbox, deadline: number): Promise<any[]> {
+  const left = Math.min(PHOTON_REQUEST_MS, deadline - Date.now());
+  if (left < 1000) throw new Error("timed out");
+  const params = [
+    `q=${encodeURIComponent(text)}`,
+    `bbox=${[b.west, b.south, b.east, b.north].map((v) => v.toFixed(5)).join(",")}`,
+    `limit=${PHOTON_LIMIT}`,
+    `lang=en`,
+    ...PHOTON_TAGS.map((t) => `osm_tag=${t}`),
+  ].join("&");
+  const res = await fetchWithTimeout(`${PHOTON_URL}?${params}`, { headers: HEADERS }, left);
+  if (!res.ok) throw new Error(`search server busy (${res.status})`);
+  const json = await res.json();
+  return Array.isArray(json.features) ? json.features : [];
+}
+
+function parsePhoton(f: any, want: string): Poi | null {
+  const p = f.properties ?? {};
+  const [lng, lat] = f.geometry?.coordinates ?? [];
+  if (typeof lat !== "number" || typeof lng !== "number" || !p.name) return null;
+  if (SKIP_VALUES.has(p.osm_value)) return null;
+  // Photon matches loosely (typos, partial words); keep only names containing the text.
+  if (!` ${normalize(p.name)} `.includes(` ${want}`)) return null;
+  // Photon gives a way's bounding box, not its outline. For a store-sized box (< ~1 km),
+  // the box stands in for the outline; larger ones (malls, campuses) use the point.
+  let outline: [number, number][] | null = null;
+  const e = p.extent; // [west, north, east, south]
+  if (p.osm_type !== "N" && Array.isArray(e) && e.length === 4 && e[2] - e[0] < 0.01 && e[1] - e[3] < 0.01) {
+    outline = [
+      [e[1], e[0]],
+      [e[1], e[2]],
+      [e[3], e[2]],
+      [e[3], e[0]],
+    ];
+  }
+  const type = p.osm_type === "N" ? "node" : p.osm_type === "W" ? "way" : "relation";
+  return { id: `${type}-${p.osm_id}`, name: p.name, lat, lng, outline };
+}
+
+async function photonPois(text: string, area: SearchArea, deadline: number): Promise<Poi[]> {
+  const want = normalize(text);
+  if (!want) return [];
+  const queue = searchTiles(area).map((bbox) => ({ bbox, depth: 0 }));
+  const found = new Map<string, Poi>();
+  let requests = 0;
+  let ok = 0;
+  let failed: unknown = null;
+
+  async function worker() {
+    while (!failed && queue.length && requests < PHOTON_MAX_REQUESTS && Date.now() < deadline) {
+      const tile = queue.shift()!;
+      requests++;
+      try {
+        const features = await photonTile(text, tile.bbox, deadline);
+        ok++;
+        for (const f of features) {
+          const poi = parsePhoton(f, want);
+          if (poi && !found.has(poi.id)) found.set(poi.id, poi);
+        }
+        if (features.length >= PHOTON_LIMIT && tile.depth < PHOTON_MAX_DEPTH) {
+          for (const q of quarters(tile.bbox)) queue.push({ bbox: q, depth: tile.depth + 1 });
+        }
+      } catch (e) {
+        failed = e ?? new Error("search failed");
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: PHOTON_CONCURRENCY }, worker));
+  // A partial answer could silently miss places, so any failure means "use Overpass".
+  if (failed || !ok) throw failed instanceof Error ? failed : new Error("search failed");
+  return mergeNearby([...found.values()].filter((p) => inArea(p, area)));
+}
+
+// The same store is often mapped twice (building + a point inside it). Keep one per 150 m,
+// preferring the one with an outline.
+function mergeNearby(pois: Poi[]): Poi[] {
+  const sorted = [...pois].sort((a, b) => (b.outline ? 1 : 0) - (a.outline ? 1 : 0));
+  const kept: Poi[] = [];
+  for (const p of sorted) {
+    const dup = kept.some((k) => normalize(k.name) === normalize(p.name) && pointMeters(k, p) < 150);
+    if (!dup) kept.push(p);
+  }
+  return kept;
+}
+
+// ---------- Overpass ----------
+
+async function overpassPois(choice: PoiChoice, area: SearchArea, deadline: number): Promise<Poi[]> {
   const filter = areaFilter(area);
   const body = selectorsFor(choice)
     .map((s) => `nwr${s}${filter};`)
     .join("\n");
   const query = `[out:json][timeout:40];\n(\n${body}\n);\nout geom ${MAX_RESULTS};`;
-  const started = Date.now();
 
   let lastErr: unknown;
   for (const url of OVERPASS_URLS) {
-    const left = LIVE_TIMEOUT_MS - (Date.now() - started);
+    const left = deadline - Date.now();
     if (left < 3000) break;
     try {
       const res = await fetchWithTimeout(
@@ -222,7 +385,16 @@ export async function getPois(choice: PoiChoice, area: SearchArea): Promise<Poi[
   if (choice.kind === "preset" && choice.preset.bundled) {
     return bundledPois(choice.preset).filter((p) => inArea(p, area));
   }
-  return livePois(choice, area);
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  if (choice.kind === "custom") {
+    // Photon first (fast); the slow Overpass regex search only if Photon is down.
+    try {
+      return await photonPois(choice.text.trim(), area, deadline);
+    } catch {
+      return overpassPois(choice, area, deadline);
+    }
+  }
+  return overpassPois(choice, area, deadline);
 }
 
 const R = 6371000;
