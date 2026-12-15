@@ -167,6 +167,83 @@ describe("category search", () => {
   });
 });
 
+describe("Overpass manners", () => {
+  // Overpass answers after `ms`, or fails at once if the request is cancelled.
+  function slowOverpass(ms: number) {
+    const calls: { url: string; body: string; start: number; end?: number }[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    (globalThis as any).fetch = jest.fn((url: string, init?: RequestInit) => {
+      if (!url.includes("interpreter")) return Promise.reject(new Error(`unexpected ${url}`));
+      const call = { url, body: decodeURIComponent(String(init?.body ?? "")), start: Date.now() } as (typeof calls)[0];
+      calls.push(call);
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise((resolve, reject) => {
+        const done = () => {
+          inFlight--;
+          call.end = Date.now();
+        };
+        const t = setTimeout(() => {
+          done();
+          const text = JSON.stringify({ elements: [{ type: "node", id: 1, lat: 32.75, lon: -117.15, tags: { name: "X" } }] });
+          resolve({ ok: true, status: 200, text: async () => text } as Response);
+        }, ms);
+        init?.signal?.addEventListener("abort", () => {
+          clearTimeout(t);
+          done();
+          const e = new Error("aborted");
+          e.name = "AbortError";
+          reject(e);
+        });
+      });
+    });
+    return { calls, maxInFlight: () => maxInFlight };
+  }
+
+  it("cancels a superseded lookup, runs one query at a time and keeps the server in use", async () => {
+    const { getPois, PRESETS } = load();
+    const net = slowOverpass(300);
+    const preset = (id: string) => ({ kind: "preset" as const, preset: PRESETS.find((p) => p.id === id)! });
+
+    const first = getPois(preset("coffee"), SD);
+    await new Promise((r) => setTimeout(r, 50)); // first query is on its way
+    const second = getPois(preset("restaurant"), SD);
+    const third = getPois(preset("gym"), SD); // replaces the second before it is sent
+
+    await expect(first).rejects.toMatchObject({ name: "AbortError" });
+    await expect(second).rejects.toMatchObject({ name: "AbortError" });
+    const res = await third;
+    expect(res.source).toBe("Overpass");
+
+    // The cancelled second lookup never reached the server; queries never overlapped and
+    // were spaced out.
+    expect(net.calls.map((c) => /fitness_centre/.test(c.body) ? "gym" : /cafe/.test(c.body) ? "coffee" : "other")).toEqual([
+      "coffee",
+      "gym",
+    ]);
+    expect(net.maxInFlight()).toBe(1);
+    expect(net.calls[1].start - net.calls[0].end!).toBeGreaterThanOrEqual(1900);
+
+    // A cancelled query is not a server failure: the next lookup still asks Overpass first.
+    net.calls.length = 0;
+    await getPois(preset("mall"), SD);
+    expect(net.calls).toHaveLength(1);
+  });
+
+  it("asks the server to stop when the app stops waiting", async () => {
+    const { getPois, PRESETS, overpassTimeoutS } = load();
+    const net = slowOverpass(10);
+    const coffee = PRESETS.find((p) => p.id === "coffee")!;
+    await getPois({ kind: "preset", preset: coffee }, SD);
+    const t = Number(net.calls[0].body.match(/\[timeout:(\d+)\]/)![1]);
+    // Category searches give Overpass 28 s before trying Nominatim.
+    expect(t).toBeLessThanOrEqual(26);
+    expect(t).toBeGreaterThanOrEqual(20);
+    expect(overpassTimeoutS(3000)).toBe(5);
+  });
+});
+
 describe("bundled brands", () => {
   it("never touch the network", async () => {
     const { getPois, PRESETS } = load();

@@ -19,6 +19,7 @@ import {
 import { NotesProvider } from "./src/notes";
 import { addRecent, loadPrefs, savePrefs } from "./src/prefs";
 import {
+  cancelPlaceLookup,
   choiceIsLive,
   choiceLabel,
   getPois,
@@ -224,6 +225,7 @@ function AppBody() {
       runLookup(c, { kind: "bbox", bbox: bounds }, bounds);
     } else {
       lookupId.current++;
+      cancelPlaceLookup();
       setPlace({ status: "zoom" });
     }
   };
@@ -232,6 +234,7 @@ function AppBody() {
   useEffect(() => {
     if (!choice) {
       lookupId.current++;
+      cancelPlaceLookup();
       setPlace({ status: "idle" });
       return;
     }

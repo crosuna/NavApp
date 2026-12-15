@@ -3,7 +3,7 @@
 // Nominatim request in the app goes through here so that limit holds across route
 // geocoding and place search. A released app needs its own or a paid provider.
 import { Platform } from "react-native";
-import { pacer } from "./pace";
+import { pacer, throwIfAborted, timedFetch } from "./pace";
 
 const BASE = "https://nominatim.openstreetmap.org/search";
 const GAP_MS = 1100;
@@ -17,21 +17,17 @@ const nextSlot = pacer(GAP_MS);
 
 export async function nominatimSearch(
   params: Record<string, string>,
-  timeoutMs = 15000
+  timeoutMs = 15000,
+  signal?: AbortSignal
 ): Promise<any[]> {
   const started = Date.now();
   await nextSlot();
+  throwIfAborted(signal);
   const left = timeoutMs - (Date.now() - started);
   if (left < 1000) throw new Error("timed out");
   const qs = new URLSearchParams({ format: "jsonv2", ...params });
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), left);
-  try {
-    const res = await fetch(`${BASE}?${qs}`, { headers: HEADERS, signal: ctrl.signal });
-    if (!res.ok) throw new Error(`search server busy (${res.status})`);
-    const json = await res.json();
-    return Array.isArray(json) ? json : [];
-  } finally {
-    clearTimeout(timer);
-  }
+  const res = await timedFetch(`${BASE}?${qs}`, { headers: HEADERS }, left, signal);
+  if (!res.ok) throw new Error(`search server busy (${res.status})`);
+  const json = await res.json();
+  return Array.isArray(json) ? json : [];
 }

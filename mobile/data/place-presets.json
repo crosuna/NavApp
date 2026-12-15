@@ -13,5 +13,11 @@
   { "id": "restaurant", "label": "Restaurant", "bundled": false, "outlines": false, "selectors": ["[\"amenity\"=\"restaurant\"]"] },
   { "id": "fastfood", "label": "Fast food", "bundled": false, "outlines": false, "selectors": ["[\"amenity\"=\"fast_food\"]"] },
   { "id": "mall", "label": "Mall", "bundled": false, "outlines": true, "selectors": ["[\"shop\"=\"mall\"]"] },
-  { "id": "gym", "label": "Gym", "bundled": false, "outlines": true, "selectors": ["[\"leisure\"=\"fitness_centre\"]"] }
+  { "id": "gym", "label": "Gym", "bundled": false, "outlines": true, "selectors": ["[\"leisure\"=\"fitness_centre\"]"] },
+  { "id": "pharmacy", "label": "Pharmacy", "bundled": false, "outlines": true, "selectors": ["[\"amenity\"=\"pharmacy\"]"] },
+  { "id": "hotel", "label": "Hotel", "bundled": false, "outlines": true, "selectors": ["[\"tourism\"=\"hotel\"]"] },
+  { "id": "park", "label": "Park", "bundled": false, "outlines": true, "selectors": ["[\"leisure\"=\"park\"]"] },
+  { "id": "reststop", "label": "Rest stop", "bundled": false, "outlines": true, "selectors": ["[\"highway\"=\"rest_area\"]", "[\"highway\"=\"services\"]"] },
+  { "id": "cinema", "label": "Movie theater", "bundled": false, "outlines": true, "selectors": ["[\"amenity\"=\"cinema\"]"] },
+  { "id": "library", "label": "Library", "bundled": false, "outlines": true, "selectors": ["[\"amenity\"=\"library\"]"] }
 ]

@@ -9,7 +9,7 @@ import bundledRaw from "../data/places.json";
 import presetsRaw from "../data/place-presets.json";
 import { Bbox, Charger, inBbox } from "./data";
 import { nominatimSearch } from "./nominatim";
-import { pacer } from "./pace";
+import { abortError, exclusive, pacer, throwIfAborted, timedFetch } from "./pace";
 import { distanceToLine, LatLng } from "./route";
 
 export type Preset = {
@@ -154,16 +154,6 @@ function areaFilters(area: SearchArea): string[] {
   });
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 // ---------- Typed search: Photon ----------
 // Photon (photon.komoot.io) is a free OSM text-search service that answers in about a
 // second, where an Overpass regex name search often times out. It returns at most 50
@@ -262,8 +252,9 @@ export function quarters(b: Bbox): Bbox[] {
   ];
 }
 
-async function photonTile(text: string, b: Bbox, deadline: number): Promise<any[]> {
+async function photonTile(text: string, b: Bbox, deadline: number, signal: AbortSignal): Promise<any[]> {
   await photonSlot();
+  throwIfAborted(signal);
   const left = Math.min(PHOTON_REQUEST_MS, deadline - Date.now());
   if (left < 1000) throw new Error("timed out");
   const params = [
@@ -273,7 +264,7 @@ async function photonTile(text: string, b: Bbox, deadline: number): Promise<any[
     `lang=en`,
     ...PHOTON_TAGS.map((t) => `osm_tag=${t}`),
   ].join("&");
-  const res = await fetchWithTimeout(`${PHOTON_URL}?${params}`, { headers: HEADERS }, left);
+  const res = await timedFetch(`${PHOTON_URL}?${params}`, { headers: HEADERS }, left, signal);
   if (!res.ok) throw new Error(`search server busy (${res.status})`);
   const json = await res.json();
   return Array.isArray(json.features) ? json.features : [];
@@ -302,7 +293,12 @@ function parsePhoton(f: any, want: string): Poi | null {
   return { id: `${type}-${p.osm_id}`, name: p.name, lat, lng, outline };
 }
 
-async function photonPois(text: string, area: SearchArea, deadline: number): Promise<AttemptResult> {
+async function photonPois(
+  text: string,
+  area: SearchArea,
+  deadline: number,
+  signal: AbortSignal
+): Promise<AttemptResult> {
   const want = normalize(text);
   if (!want) return { pois: [], partial: false, source: "Photon" };
   const queue = searchTiles(area).map((bbox) => ({ bbox, depth: 0 }));
@@ -317,7 +313,7 @@ async function photonPois(text: string, area: SearchArea, deadline: number): Pro
     const tile = queue.shift()!;
     requests++;
     try {
-      const features = await photonTile(text, tile.bbox, deadline);
+      const features = await photonTile(text, tile.bbox, deadline, signal);
       ok++;
       for (const f of features) {
         const poi = parsePhoton(f, want);
@@ -331,6 +327,7 @@ async function photonPois(text: string, area: SearchArea, deadline: number): Pro
         }
       }
     } catch (e) {
+      throwIfAborted(signal); // cancelled: not the server's fault
       failed = e ?? new Error("search failed");
       break;
     }
@@ -360,37 +357,60 @@ function mergeNearby(pois: Poi[]): Poi[] {
 }
 
 // ---------- Overpass ----------
+// Overpass lets one address run only a couple of queries at once and counts the time each
+// takes, and a query the app gave up on keeps running on the server until its own timeout.
+// So queries go one at a time, two seconds apart, the server timeout is set to the time the
+// app will actually wait, and a cancelled lookup is never sent.
 
-async function overpassPois(choice: PoiChoice, area: SearchArea, deadline: number): Promise<Poi[]> {
+const OVERPASS_GAP_MS = 2000;
+const overpassTurn = exclusive(OVERPASS_GAP_MS);
+
+// Server-side timeout (s) for a query the app will wait `leftMs` for.
+export function overpassTimeoutS(leftMs: number): number {
+  return Math.max(5, Math.floor(leftMs / 1000) - 2);
+}
+
+async function overpassPois(
+  choice: PoiChoice,
+  area: SearchArea,
+  deadline: number,
+  signal: AbortSignal
+): Promise<Poi[]> {
   const body = areaFilters(area)
     .flatMap((filter) => selectorsFor(choice).map((s) => `nwr${s}${filter};`))
     .join("\n");
-  const query = `[out:json][timeout:40];\n(\n${body}\n);\nout geom ${MAX_RESULTS};`;
 
   let lastErr: unknown;
   for (const url of OVERPASS_URLS) {
-    const left = deadline - Date.now();
-    if (left < 3000) break;
     try {
-      const res = await fetchWithTimeout(
-        url,
-        {
-          method: "POST",
-          headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
-          body: "data=" + encodeURIComponent(query),
-        },
-        left
-      );
-      const text = await res.text();
-      if (!res.ok) throw new Error(`server busy (${res.status})`);
-      const json = JSON.parse(text);
-      // A busy server can answer 200 with partial results and an error remark.
-      if (json.remark && /error|timeout|out of memory/i.test(json.remark)) {
-        throw new Error("server busy (partial result)");
-      }
-      return parseOverpass(json, choiceLabel(choice));
+      return await overpassTurn(async () => {
+        throwIfAborted(signal);
+        const left = deadline - Date.now();
+        if (left < 5000) throw new Error("timed out");
+        const query = `[out:json][timeout:${overpassTimeoutS(left)}];\n(\n${body}\n);\nout geom ${MAX_RESULTS};`;
+        const res = await timedFetch(
+          url,
+          {
+            method: "POST",
+            headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
+            body: "data=" + encodeURIComponent(query),
+          },
+          left,
+          signal
+        );
+        const text = await res.text();
+        if (!res.ok) throw new Error(`server busy (${res.status})`);
+        const json = JSON.parse(text);
+        // A busy server can answer 200 with partial results and an error remark.
+        if (json.remark && /error|timeout|out of memory/i.test(json.remark)) {
+          throw new Error("server busy (partial result)");
+        }
+        return parseOverpass(json, choiceLabel(choice));
+      });
     } catch (e) {
+      throwIfAborted(signal);
       lastErr = e;
+      if (deadline - Date.now() < 5000) break;
     }
   }
   throw lastErr instanceof Error && lastErr.name !== "AbortError" ? lastErr : new Error("timed out");
@@ -456,7 +476,12 @@ function outlineFromGeojson(g: any): [number, number][] | null {
   return ring.map(([lng, lat]) => [lat, lng] as [number, number]);
 }
 
-async function nominatimPois(choice: PoiChoice, area: SearchArea, deadline: number): Promise<PoiResult> {
+async function nominatimPois(
+  choice: PoiChoice,
+  area: SearchArea,
+  deadline: number,
+  signal: AbortSignal
+): Promise<PoiResult> {
   const want = choice.kind === "custom" ? normalize(choice.text) : "";
   const terms =
     choice.kind === "custom" ? [{ q: choice.text.trim(), key: "", value: "" }] : nominatimTerms(choice);
@@ -483,7 +508,7 @@ async function nominatimPois(choice: PoiChoice, area: SearchArea, deadline: numb
           polygon_threshold: "0.00005",
         };
         if (seen.length) params.exclude_place_ids = seen.join(",");
-        const rows = await nominatimSearch(params, deadline - Date.now());
+        const rows = await nominatimSearch(params, deadline - Date.now(), signal);
         for (const r of rows) {
           seen.push(String(r.place_id));
           const lat = Number(r.lat);
@@ -519,7 +544,11 @@ const downUntil = new Map<string, number>();
 
 // trouble: the server answered in part, then failed; skip it for a while like a failure.
 type AttemptResult = PoiResult & { trouble?: boolean };
-type Attempt = { name: string; run: (deadline: number) => Promise<AttemptResult>; budgetMs?: number };
+type Attempt = {
+  name: string;
+  run: (deadline: number, signal: AbortSignal) => Promise<AttemptResult>;
+  budgetMs?: number;
+};
 
 function friendly(e: unknown): string {
   if (e instanceof Error) {
@@ -586,7 +615,18 @@ function toCache(choice: PoiChoice, area: SearchArea, result: PoiResult) {
   if (cache.length > CACHE_MAX) cache.shift();
 }
 
+// The app shows only the latest lookup, so a new one cancels the one still running: its
+// queued requests are never sent and its open ones are dropped.
+let running: AbortController | null = null;
+
+// For when the app stops waiting without starting a new lookup (place cleared, zoomed out).
+export function cancelPlaceLookup() {
+  running?.abort();
+  running = null;
+}
+
 export async function getPois(choice: PoiChoice, area: SearchArea): Promise<PoiResult> {
+  cancelPlaceLookup();
   if (choice.kind === "preset" && choice.preset.bundled) {
     return {
       pois: bundledPois(choice.preset).filter((p) => inArea(p, area)),
@@ -596,21 +636,27 @@ export async function getPois(choice: PoiChoice, area: SearchArea): Promise<PoiR
   }
   const cached = fromCache(choice, area);
   if (cached) return cached;
-  const result = await liveLookup(choice, area);
-  toCache(choice, area, result);
-  return result;
+  const ctrl = new AbortController();
+  running = ctrl;
+  try {
+    const result = await liveLookup(choice, area, ctrl.signal);
+    toCache(choice, area, result);
+    return result;
+  } finally {
+    if (running === ctrl) running = null;
+  }
 }
 
-async function liveLookup(choice: PoiChoice, area: SearchArea): Promise<PoiResult> {
+async function liveLookup(choice: PoiChoice, area: SearchArea, signal: AbortSignal): Promise<PoiResult> {
   const overpass: Attempt = {
     name: "overpass",
-    run: async (d) => ({ pois: await overpassPois(choice, area, d), partial: false, source: "Overpass" }),
+    run: async (d, s) => ({ pois: await overpassPois(choice, area, d, s), partial: false, source: "Overpass" }),
   };
-  const nominatim: Attempt = { name: "nominatim", run: (d) => nominatimPois(choice, area, d) };
+  const nominatim: Attempt = { name: "nominatim", run: (d, s) => nominatimPois(choice, area, d, s) };
   const attempts: Attempt[] =
     choice.kind === "custom"
       ? [
-          { name: "photon", run: (d) => photonPois(choice.text.trim(), area, d) },
+          { name: "photon", run: (d, s) => photonPois(choice.text.trim(), area, d, s) },
           nominatim,
           overpass,
         ]
@@ -629,11 +675,13 @@ async function liveLookup(choice: PoiChoice, area: SearchArea): Promise<PoiResul
     if (deadline - Date.now() < 3000) break;
     const d = a.budgetMs ? Math.min(deadline, Date.now() + a.budgetMs) : deadline;
     try {
-      const { trouble, ...result } = await a.run(d);
+      const { trouble, ...result } = await a.run(d, signal);
       if (trouble) downUntil.set(a.name, Date.now() + DOWN_MS);
       else downUntil.delete(a.name);
       return result;
     } catch (e) {
+      // Cancelled by a newer lookup: stop, and don't count it against the server.
+      if (signal.aborted) throw abortError();
       lastErr = e;
       downUntil.set(a.name, Date.now() + DOWN_MS);
     }
