@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { COLORS } from "../data";
-import { formatDuration, formatMiles, RouteResult } from "../route";
+import { formatDuration, formatMiles, MY_LOCATION, RouteResult } from "../route";
 
 export const CORRIDOR_OPTIONS = [1, 2, 5] as const;
 export type CorridorMiles = (typeof CORRIDOR_OPTIONS)[number];
@@ -53,14 +53,19 @@ export default function RoutePanel({
         </View>
       ) : (
         <>
-          <TextInput
-            value={from}
-            onChangeText={setFrom}
-            placeholder="From (e.g. Oceanside)"
-            placeholderTextColor={COLORS.muted}
-            style={styles.input}
-            autoCorrect={false}
-          />
+          <View style={styles.fromRow}>
+            <TextInput
+              value={from}
+              onChangeText={setFrom}
+              placeholder="From (e.g. Oceanside)"
+              placeholderTextColor={COLORS.muted}
+              style={[styles.input, { flex: 1 }, from === MY_LOCATION && styles.inputMine]}
+              autoCorrect={false}
+            />
+            <Pressable onPress={() => setFrom(MY_LOCATION)} hitSlop={6} style={styles.mine}>
+              <Text style={styles.mineText}>My location</Text>
+            </Pressable>
+          </View>
           <TextInput
             value={to}
             onChangeText={setTo}
@@ -120,6 +125,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.text,
   },
+  fromRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  inputMine: { color: "#1A73E8", fontWeight: "600" },
+  mine: {
+    borderWidth: 1,
+    borderColor: "#1A73E8",
+    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+  },
+  mineText: { color: "#1A73E8", fontSize: 13, fontWeight: "600" },
   bottomRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   label: { fontSize: 13, color: COLORS.muted },
   segmented: { flexDirection: "row", backgroundColor: COLORS.bg, borderRadius: 8, padding: 2 },

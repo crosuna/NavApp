@@ -20,6 +20,14 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "NavApp uses your location as the start of a route to find chargers along the way."
+        }
+      ]
+    ]
   }
 }

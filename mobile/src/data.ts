@@ -38,7 +38,13 @@ export type Site = {
 
 export type SiteData = {
   generatedAt: string;
-  region: { name: string; center: { lat: number; lng: number }; radiusMiles: number };
+  region: {
+    name: string;
+    state: string;
+    iso: string;
+    bbox: { south: number; west: number; north: number; east: number };
+    initialView: { name: string; lat: number; lng: number; latDelta: number };
+  };
   thresholds: Record<"outline" | "point", { at: number; near: number }>;
   sources: { sites: string; targets: string };
   sites: Site[];

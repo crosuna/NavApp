@@ -8,7 +8,7 @@ import SiteMap from "./src/components/SiteMap";
 import { COLORS, data, Filter, filterSites, searchSites, Site, sortSites } from "./src/data";
 import { NotesProvider } from "./src/notes";
 import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
-import { corridor, geocode, getRoute, RouteResult } from "./src/route";
+import { corridor, getRoute, resolvePlace, RouteResult } from "./src/route";
 
 type Screen = "map" | "list";
 
@@ -76,8 +76,8 @@ function AppBody() {
     setRouteBusy(true);
     setRouteError(null);
     try {
-      const a = await geocode(from);
-      const b = await geocode(to);
+      const a = await resolvePlace(from);
+      const b = await resolvePlace(to);
       setRoute(await getRoute(a, b));
       setSelectedId(null);
     } catch (e) {

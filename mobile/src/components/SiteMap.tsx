@@ -1,8 +1,9 @@
 // Native map (iOS: Apple Maps, Android: Google Maps) via react-native-maps.
 // The web build uses SiteMap.web.tsx instead.
-import { useEffect, useRef } from "react";
+// Only markers inside the visible area (plus a margin) are drawn, so statewide data stays fast.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
+import MapView, { Marker, Polyline, Region } from "react-native-maps";
 import { data, matchColor, matchLabel, Site } from "../data";
 import { LatLng } from "../route";
 
@@ -13,9 +14,27 @@ type Props = {
   routeLine?: LatLng[] | null;
 };
 
+// Hide Target dots when zoomed out past this many degrees of latitude.
+const TARGETS_MAX_LAT_DELTA = 1.2;
+
+function inRegion(p: { lat: number; lng: number }, r: Region, margin = 0.5): boolean {
+  const latPad = r.latitudeDelta * (0.5 + margin);
+  const lngPad = r.longitudeDelta * (0.5 + margin);
+  return (
+    Math.abs(p.lat - r.latitude) <= latPad && Math.abs(p.lng - r.longitude) <= lngPad
+  );
+}
+
 export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Props) {
   const mapRef = useRef<MapView>(null);
-  const { center } = data.region;
+  const start = data.region.initialView;
+  const initialRegion: Region = {
+    latitude: start.lat,
+    longitude: start.lng,
+    latitudeDelta: start.latDelta,
+    longitudeDelta: start.latDelta,
+  };
+  const [region, setRegion] = useState<Region>(initialRegion);
 
   useEffect(() => {
     const s = sites.find((x) => x.id === selectedId);
@@ -37,16 +56,24 @@ export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Prop
     }
   }, [routeLine]);
 
+  const visibleSites = useMemo(
+    () => sites.filter((s) => s.id === selectedId || inRegion(s, region)),
+    [sites, region, selectedId]
+  );
+  const visibleTargets = useMemo(
+    () =>
+      region.latitudeDelta > TARGETS_MAX_LAT_DELTA
+        ? []
+        : data.targets.filter((t) => inRegion(t, region)),
+    [region]
+  );
+
   return (
     <MapView
       ref={mapRef}
       style={StyleSheet.absoluteFill}
-      initialRegion={{
-        latitude: center.lat,
-        longitude: center.lng,
-        latitudeDelta: 0.9,
-        longitudeDelta: 0.9,
-      }}
+      initialRegion={initialRegion}
+      onRegionChangeComplete={setRegion}
       showsUserLocation={false}
     >
       {routeLine?.length ? (
@@ -56,7 +83,7 @@ export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Prop
           strokeWidth={5}
         />
       ) : null}
-      {data.targets.map((t) => (
+      {visibleTargets.map((t) => (
         <Marker
           key={t.id}
           coordinate={{ latitude: t.lat, longitude: t.lng }}
@@ -68,7 +95,7 @@ export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Prop
           <View style={styles.targetDot} />
         </Marker>
       ))}
-      {sites.map((s) => (
+      {visibleSites.map((s) => (
         <Marker
           key={s.id}
           coordinate={{ latitude: s.lat, longitude: s.lng }}

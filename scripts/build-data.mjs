@@ -1,7 +1,7 @@
 // Builds mobile/data/sites.json from free sources:
 //   - NREL / NLR Alternative Fuel Stations API: Tesla Supercharger sites, stall count, facility type
 //   - OpenStreetMap (Overpass API): Target store locations
-// Each Supercharger is flagged "at" or "near" a Target by straight-line distance.
+// Each Supercharger is flagged "at" or "near" a Target by distance to the store.
 //
 // Usage (PowerShell, from the NavApp folder):
 //   node scripts/build-data.mjs
@@ -16,11 +16,14 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_FILE = resolve(ROOT, "mobile", "data", "sites.json");
 
-// San Diego region: downtown center, 40 mile radius.
+// Data covers one US state. The app opens on initialView.
 const REGION = {
-  name: "San Diego",
-  center: { lat: 32.7157, lng: -117.1611 },
-  radiusMiles: 40,
+  name: "California",
+  state: "CA",
+  iso: "US-CA",
+  // south, west, north, east
+  bbox: { south: 32.53, west: -124.48, north: 42.01, east: -114.13 },
+  initialView: { name: "San Diego", lat: 32.7157, lng: -117.1611, latDelta: 0.9 },
 };
 
 // Distance thresholds from charger to Target store.
@@ -94,25 +97,12 @@ async function overpass(query) {
         return JSON.parse(text);
       } catch (err) {
         lastErr = err;
-        console.warn(`Overpass ${url} attempt ${attempt} failed: ${err.message}`);
-        await new Promise((r) => setTimeout(r, 3000 * attempt));
+        console.warn(`Overpass ${url} attempt ${attempt} failed: ${err.message.split("\n")[0]}`);
+        await new Promise((r) => setTimeout(r, 5000 * attempt));
       }
     }
   }
   throw new Error(`Overpass request failed: ${lastErr?.message}`);
-}
-
-// Bounding box that contains the region circle, for the Overpass query.
-function regionBbox({ center, radiusMiles }) {
-  const km = radiusMiles * 1.609344;
-  const dLat = km / 111.32;
-  const dLng = km / (111.32 * Math.cos((center.lat * Math.PI) / 180));
-  return {
-    south: center.lat - dLat,
-    west: center.lng - dLng,
-    north: center.lat + dLat,
-    east: center.lng + dLng,
-  };
 }
 
 // "San Diego, CA - Friars Road - Tesla Supercharger" -> "Friars Road".
@@ -129,15 +119,13 @@ function displayName(s) {
 async function fetchSuperchargers() {
   const params = new URLSearchParams({
     api_key: NLR_KEY,
-    latitude: String(REGION.center.lat),
-    longitude: String(REGION.center.lng),
-    radius: String(REGION.radiusMiles),
     fuel_type: "ELEC",
     ev_network: "Tesla",
+    state: REGION.state,
     status: "all",
-    limit: "200",
+    limit: "all",
   });
-  const url = `https://developer.nlr.gov/api/alt-fuel-stations/v1/nearest.json?${params}`;
+  const url = `https://developer.nlr.gov/api/alt-fuel-stations/v1.json?${params}`;
   const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
   if (!res.ok) throw new Error(`NLR request failed: ${res.status} ${await res.text()}`);
   const json = await res.json();
@@ -165,9 +153,9 @@ async function fetchSuperchargers() {
 }
 
 async function fetchTargets() {
-  const b = regionBbox(REGION);
-  const query = `[out:json][timeout:60];
-nwr["brand"="Target"]["shop"](${b.south},${b.west},${b.north},${b.east});
+  const query = `[out:json][timeout:180];
+area["ISO3166-2"="${REGION.iso}"]->.region;
+nwr["brand"="Target"]["shop"](area.region);
 out geom tags;`;
   const json = await overpass(query);
 
@@ -194,15 +182,16 @@ out geom tags;`;
         outline,
       };
     })
-    .filter((t) => t && haversineMeters(REGION.center, t) <= REGION.radiusMiles * 1609.344);
+    .filter(Boolean);
 }
 
 function linkTargets(sites, targets) {
   return sites.map((site) => {
     // Pick the Target with the best match (score = distance / its "near" threshold), so
-    // outline and point stores compare fairly.
+    // outline and point stores compare fairly. Skip stores clearly too far away first.
     let best = null;
     for (const t of targets) {
+      if (Math.abs(t.lat - site.lat) > 0.2 || Math.abs(t.lng - site.lng) > 0.25) continue;
       const kind = t.outline ? "outline" : "point";
       const d = t.outline ? distanceToOutlineMeters(site, t.outline) : haversineMeters(site, t);
       const score = d / THRESHOLDS[kind].near;
@@ -231,7 +220,7 @@ function linkTargets(sites, targets) {
 }
 
 async function main() {
-  console.log(`Region: ${REGION.name}, ${REGION.radiusMiles} mi`);
+  console.log(`Region: ${REGION.name}`);
   const [sites, targets] = await Promise.all([fetchSuperchargers(), fetchTargets()]);
   console.log(`Superchargers: ${sites.length}  Targets: ${targets.length}`);
 
@@ -254,7 +243,8 @@ async function main() {
   };
 
   await mkdir(dirname(OUT_FILE), { recursive: true });
-  await writeFile(OUT_FILE, JSON.stringify(out, null, 2) + "\n", "utf8");
+  // Compact JSON: the statewide file is several hundred KB.
+  await writeFile(OUT_FILE, JSON.stringify(out) + "\n", "utf8");
   console.log(`Wrote ${OUT_FILE}`);
 }
 

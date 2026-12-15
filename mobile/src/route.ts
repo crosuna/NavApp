@@ -3,6 +3,7 @@
 //   - OSRM public demo server for driving routes (fair-use, demo only)
 // Both are fine for development. A production app needs its own or a paid service
 // (the plan names Google Routes API).
+import * as Location from "expo-location";
 import { Platform } from "react-native";
 import { data, Site } from "./data";
 
@@ -28,12 +29,30 @@ const HEADERS: Record<string, string> =
   Platform.OS === "web" ? {} : { "User-Agent": "NavApp-dev/0.1" };
 
 function regionViewbox(): string {
-  const { center, radiusMiles } = data.region;
-  const km = radiusMiles * 1.609344 * 1.3; // a little past the data region
-  const dLat = km / 111.32;
-  const dLng = km / (111.32 * Math.cos((center.lat * Math.PI) / 180));
+  const { south, west, north, east } = data.region.bbox;
+  const pad = 0.3; // degrees, a little past the state line
   // left,top,right,bottom
-  return [center.lng - dLng, center.lat + dLat, center.lng + dLng, center.lat - dLat].join(",");
+  return [west - pad, north + pad, east + pad, south - pad].join(",");
+}
+
+export const MY_LOCATION = "My location";
+
+// Device location. Used only to start a route; never stored or sent anywhere except the
+// routing request.
+export async function currentPlace(): Promise<Place> {
+  const perm = await Location.requestForegroundPermissionsAsync();
+  if (perm.status !== "granted") {
+    throw new Error("Location permission was not given. Type a start place instead.");
+  }
+  const pos =
+    (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 })) ??
+    (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+  return { lat: pos.coords.latitude, lng: pos.coords.longitude, label: MY_LOCATION };
+}
+
+// Resolves "My location" to the device position, anything else through geocode().
+export async function resolvePlace(text: string): Promise<Place> {
+  return text.trim() === MY_LOCATION ? currentPlace() : geocode(text);
 }
 
 let lastGeocodeAt = 0;
