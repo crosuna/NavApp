@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import {
+  cityLabel,
   Charger,
   COLORS,
   connectorLabel,
@@ -132,7 +133,7 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
               {site.name}
             </Text>
             <Text style={styles.address} numberOfLines={1}>
-              {site.name === site.address ? site.city : `${site.address}, ${site.city}`}
+              {site.name === site.address ? cityLabel(site) : `${site.address}, ${cityLabel(site)}`}
             </Text>
           </View>
           <Pressable onPress={onClose} hitSlop={12} style={styles.close}>
@@ -163,7 +164,7 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
 
         <Pressable
           style={styles.button}
-          onPress={() => openDirections(site.lat, site.lng, `${site.name}, ${site.city}`)}
+          onPress={() => openDirections(site.lat, site.lng, `${site.name}, ${cityLabel(site)}`)}
         >
           <Text style={styles.buttonText}>Directions</Text>
         </Pressable>

@@ -1,5 +1,5 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { Charger, COLORS, facilityLabel, formatDistance } from "../data";
+import { Charger, cityLabel, COLORS, facilityLabel, formatDistance } from "../data";
 import { useNotes } from "../notes";
 import { ChargerMatch } from "../poi";
 import { CorridorHit, formatMiles } from "../route";
@@ -46,7 +46,7 @@ export default function SiteList({ chargers, matches, selectedId, onSelect, rout
                 <Text style={styles.stalls}>{c.stalls} stalls</Text>
               </View>
               <Text style={styles.sub} numberOfLines={1}>
-                {c.network} - {c.city}
+                {c.network} - {cityLabel(c)}
                 {c.facilityType ? ` - ${facilityLabel(c.facilityType)}` : ""}
               </Text>
               {m || withCode.has(c.id) ? (

@@ -8,6 +8,7 @@ export type Charger = {
   tesla: boolean;
   address: string;
   city: string;
+  state?: string; // two-letter code; present in data built since multi-state support
   zip: string;
   lat: number;
   lng: number;
@@ -24,7 +25,8 @@ export type ChargerData = {
   generatedAt: string;
   region: {
     name: string;
-    state: string;
+    state: string; // "CA", "CA,NV" or "US"
+    states?: string[];
     bbox: Bbox;
     initialView: { name: string; lat: number; lng: number; latDelta: number };
   };
@@ -33,6 +35,13 @@ export type ChargerData = {
 };
 
 export const data = raw as ChargerData;
+
+const multiState = (data.region.states?.length ?? 1) > 1;
+
+// "Fresno", or "Fresno, CA" when the data covers more than one state.
+export function cityLabel(c: Charger): string {
+  return multiState && c.state ? `${c.city}, ${c.state}` : c.city;
+}
 
 export type NetworkFilter = "tesla" | "all";
 
@@ -45,7 +54,7 @@ export function searchChargers(chargers: Charger[], query: string): Charger[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return chargers;
   return chargers.filter((c) => {
-    const hay = `${c.name} ${c.network} ${c.city} ${c.address} ${c.zip}`.toLowerCase();
+    const hay = `${c.name} ${c.network} ${c.city} ${c.state ?? ""} ${c.address} ${c.zip}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }

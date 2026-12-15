@@ -1,29 +1,29 @@
-// Builds mobile/data/chargers.json: every open, public DC fast charging station in one state,
-// from the NREL / NLR Alternative Fuel Stations API (free).
+// Builds mobile/data/chargers.json: every open, public DC fast charging station in the chosen
+// states, from the NREL / NLR Alternative Fuel Stations API (free).
 // Places of interest (Target, Costco, coffee, ...) are NOT built in: the app looks them up live
 // from OpenStreetMap for whatever the user picks.
 //
 // Usage (PowerShell, from the NavApp folder):
-//   node scripts/build-data.mjs
-//   $env:NLR_API_KEY = "<key>"; node scripts/build-data.mjs   # optional; DEMO_KEY is rate limited
+//   node scripts/build-data.mjs                       # California (default)
+//   node scripts/build-data.mjs --states=CA,NV,AZ,OR  # several states
+//   node scripts/build-data.mjs --states=all          # whole US (large bundle)
+//   $env:NLR_API_KEY = "<key>"; node scripts/build-data.mjs   # DEMO_KEY allows ~10 calls/hour
+// Build bundled brand places for the same states: node scripts/build-places.mjs --states=...
+//
+// --save-raw=<file> keeps the API answer; --from-file=<file> rebuilds from it without calling
+// the API (handy while the demo key is rate limited). --out=<file> writes somewhere else.
 //
 // Free NLR key: https://developer.nlr.gov/signup/
 
-import { writeFile, mkdir, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseStates, regionFor } from "./states.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_FILE = resolve(ROOT, "mobile", "data", "chargers.json");
+const OUT_ARG = process.argv.find((a) => a.startsWith("--out="));
+const OUT_FILE = OUT_ARG ? resolve(OUT_ARG.slice(6)) : resolve(ROOT, "mobile", "data", "chargers.json");
 const OLD_FILE = resolve(ROOT, "mobile", "data", "sites.json");
-
-const REGION = {
-  name: "California",
-  state: "CA",
-  // south, west, north, east
-  bbox: { south: 32.53, west: -124.48, north: 42.01, east: -114.13 },
-  initialView: { name: "San Diego", lat: 32.7157, lng: -117.1611, latDelta: 0.9 },
-};
 
 const NLR_KEY = process.env.NLR_API_KEY || process.env.NREL_API_KEY || "DEMO_KEY";
 const USER_AGENT = "navapp-data-build/0.1";
@@ -65,22 +65,52 @@ function displayName(s) {
   return name;
 }
 
-async function fetchChargers() {
+function argValue(name) {
+  const arg = process.argv.find((a) => a.startsWith(`--${name}`));
+  if (!arg) return null;
+  return arg.split("=")[1] ?? process.argv[process.argv.indexOf(arg) + 1] ?? null;
+}
+
+async function fetchStations(states) {
+  const fromFile = argValue("from-file");
+  if (fromFile) {
+    console.log(`Reading ${fromFile} (no API call)`);
+    return JSON.parse(await readFile(fromFile, "utf8"));
+  }
   const params = new URLSearchParams({
     api_key: NLR_KEY,
     fuel_type: "ELEC",
-    state: REGION.state,
+    ev_charging_level: "dc_fast",
     status: "E",
     access: "public",
     limit: "all",
   });
+  if (!states.all) params.set("state", states.codes.join(","));
   const url = `https://developer.nlr.gov/api/alt-fuel-stations/v1.json?${params}`;
   const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  if (res.status === 429) {
+    const wait = Number(res.headers.get("retry-after"));
+    throw new Error(
+      `NLR rate limit reached${wait ? ` (retry in about ${Math.ceil(wait / 3600)} h)` : ""}. ` +
+        `Get a free key at https://developer.nlr.gov/signup/ and set $env:NLR_API_KEY.`
+    );
+  }
   if (!res.ok) throw new Error(`NLR request failed: ${res.status} ${await res.text()}`);
   const json = await res.json();
+  const saveRaw = argValue("save-raw");
+  if (saveRaw) {
+    await writeFile(saveRaw, JSON.stringify(json), "utf8");
+    console.log(`Saved API answer to ${saveRaw}`);
+  }
+  return json;
+}
+
+async function fetchChargers(states) {
+  const json = await fetchStations(states);
+  const wanted = new Set(states.codes);
 
   return json.fuel_stations
-    .filter((s) => (s.ev_dc_fast_num ?? 0) > 0)
+    .filter((s) => (s.ev_dc_fast_num ?? 0) > 0 && (states.all || wanted.has(s.state)))
     .map((s) => {
       const out = {
         id: `nlr-${s.id}`,
@@ -89,6 +119,7 @@ async function fetchChargers() {
         tesla: s.ev_network === "Tesla",
         address: s.street_address,
         city: s.city,
+        state: s.state,
         zip: s.zip,
         lat: s.latitude,
         lng: s.longitude,
@@ -130,8 +161,10 @@ function mergeSameSite(chargers) {
 }
 
 async function main() {
-  console.log(`Region: ${REGION.name}`);
-  const raw = await fetchChargers();
+  const states = parseStates();
+  console.log(`States: ${states.all ? "all" : states.codes.join(", ")}`);
+  const raw = await fetchChargers(states);
+  if (!raw.length) throw new Error("No DC fast chargers found; nothing written.");
   const chargers = mergeSameSite(raw).sort((a, b) => a.name.localeCompare(b.name));
   console.log(`Stations: ${raw.length}, merged into sites: ${chargers.length}`);
   const tesla = chargers.filter((c) => c.tesla).length;
@@ -139,14 +172,14 @@ async function main() {
 
   const out = {
     generatedAt: new Date().toISOString(),
-    region: REGION,
+    region: regionFor(states, chargers),
     source: "NREL/NLR Alternative Fuel Stations API",
     chargers,
   };
 
   await mkdir(dirname(OUT_FILE), { recursive: true });
   await writeFile(OUT_FILE, JSON.stringify(out) + "\n", "utf8");
-  await rm(OLD_FILE, { force: true });
+  if (!OUT_ARG) await rm(OLD_FILE, { force: true });
   console.log(`Wrote ${OUT_FILE}`);
 }
 

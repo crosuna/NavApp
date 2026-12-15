@@ -1,20 +1,22 @@
-// Builds mobile/data/places.json: statewide locations for the brand presets marked
-// "bundled" in mobile/data/place-presets.json, from OpenStreetMap (Overpass API, free).
+// Builds mobile/data/places.json: locations for the brand presets marked "bundled" in
+// mobile/data/place-presets.json, in the chosen states, from OpenStreetMap (Overpass, free).
 // Bundled brands load instantly in the app; other presets and typed searches are looked up live.
 //
 // Usage (PowerShell, from the NavApp folder):
-//   node scripts/build-places.mjs
+//   node scripts/build-places.mjs                    # California (default)
+//   node scripts/build-places.mjs --states=CA,NV,AZ  # use the same states as build-data.mjs
+//   node scripts/build-places.mjs --only=innout      # rebuild one brand, keep the rest
 // Public Overpass servers are often busy; a full run can take several minutes.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { overpassAreaRegex, parseStates } from "./states.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PRESETS_FILE = resolve(ROOT, "mobile", "data", "place-presets.json");
 const OUT_FILE = resolve(ROOT, "mobile", "data", "places.json");
 
-const STATE_ISO = "US-CA";
 const USER_AGENT = "navapp-data-build/0.1";
 const OVERPASS_URLS = [
   "https://overpass-api.de/api/interpreter",
@@ -113,22 +115,30 @@ async function main() {
   const onlyArg = process.argv.find((a) => a.startsWith("--only"));
   const only = onlyArg ? (onlyArg.split("=")[1] ?? process.argv[process.argv.indexOf(onlyArg) + 1]).split(",") : null;
 
+  const states = parseStates();
   const presets = JSON.parse(await readFile(PRESETS_FILE, "utf8")).filter(
     (p) => p.bundled && (!only || only.includes(p.id))
   );
   const out = only
     ? JSON.parse(await readFile(OUT_FILE, "utf8"))
     : {
-        state: STATE_ISO,
+        state: states.all ? "US" : states.codes.map((c) => `US-${c}`).join(","),
+        states: states.codes,
         source: "OpenStreetMap contributors (ODbL), via Overpass API",
         brands: {},
       };
+  const builtFor = (out.states ?? ["CA"]).join(",");
+  if (only && builtFor !== states.codes.join(",")) {
+    throw new Error(
+      `places.json covers ${builtFor}; --only would mix states. Pass --states=${builtFor} or rebuild all brands.`
+    );
+  }
   out.generatedAt = new Date().toISOString();
 
   for (const preset of presets) {
     const body = preset.selectors.map((s) => `nwr${s}(area.region);`).join("\n");
-    const query = `[out:json][timeout:180];
-area["ISO3166-2"="${STATE_ISO}"]->.region;
+    const query = `[out:json][timeout:${states.codes.length > 3 ? 600 : 180}];
+area["ISO3166-2"~"${overpassAreaRegex(states)}"]->.region;
 (
 ${body}
 );
