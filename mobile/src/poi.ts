@@ -57,9 +57,13 @@ export type SearchArea =
   | { kind: "route"; lines: LatLng[][]; radiusM: number };
 
 // Distance thresholds. Store outlines: to the nearest wall. Points: to the point.
+// "at" limits from scripts/check-matches.mjs (2026-12-15): chargers named after the store
+// sit up to ~157 m from its outline and ~184 m from its point, while chargers named after a
+// different store in the same shopping center start around 160 m / 170 m. The old 200 / 250 m
+// called those "at" too.
 export const THRESHOLDS = {
-  outline: { at: 200, near: 500 },
-  point: { at: 250, near: 600 },
+  outline: { at: 160, near: 500 },
+  point: { at: 200, near: 600 },
 };
 
 // Largest map area (degrees of latitude) for a live lookup, to stay within fair use.
@@ -236,7 +240,7 @@ function covers(outer: Bbox, inner: Bbox): boolean {
 
 // Search boxes for an area. Alternative routes share most of their length, so a box that
 // sits inside one already listed is dropped.
-function searchTiles(area: SearchArea): Bbox[] {
+export function searchTiles(area: SearchArea): Bbox[] {
   if (area.kind === "bbox") return [area.bbox];
   const out: Bbox[] = [];
   for (const line of area.lines) {
@@ -247,7 +251,7 @@ function searchTiles(area: SearchArea): Bbox[] {
   return out;
 }
 
-function quarters(b: Bbox): Bbox[] {
+export function quarters(b: Bbox): Bbox[] {
   const midLat = (b.south + b.north) / 2;
   const midLng = (b.west + b.east) / 2;
   return [
