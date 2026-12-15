@@ -97,6 +97,11 @@ export function connectorLabel(list?: string[]): string {
   return list.map((c) => CONNECTOR_NAMES[c] ?? c).join(", ");
 }
 
+// "1 stall", "4 stalls"; `kind` goes in between: "1 fast stall".
+export function stallsLabel(n: number, kind = ""): string {
+  return `${n} ${kind ? `${kind} ` : ""}${n === 1 ? "stall" : "stalls"}`;
+}
+
 export function formatDistance(m: number): string {
   const feet = m * 3.28084;
   if (feet < 1000) return `${Math.round(feet / 10) * 10} ft`;

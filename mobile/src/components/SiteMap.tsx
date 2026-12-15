@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView, { Marker, Polyline, Region } from "react-native-maps";
-import { Bbox, COLORS, data } from "../data";
+import { Bbox, COLORS, data, stallsLabel } from "../data";
 import { capMarkers, MapProps, markerColor } from "./mapTypes";
 
 // Hide place dots when zoomed far out (chargers are capped by capMarkers).
@@ -156,7 +156,7 @@ export default function SiteMap({
             key={c.id}
             coordinate={{ latitude: c.lat, longitude: c.lng }}
             title={c.name}
-            description={`${c.network} - ${c.stalls} fast stalls${m ? ` - next to ${m.poi.name}` : ""}`}
+            description={`${c.network} - ${stallsLabel(c.stalls, "fast")}${m ? ` - next to ${m.poi.name}` : ""}`}
             pinColor={markerColor(m)}
             onPress={() => onSelect(c)}
           />

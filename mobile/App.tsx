@@ -101,6 +101,11 @@ function contains(outer: Bbox, inner: Bbox): boolean {
   );
 }
 
+function sameBbox(a: Bbox, b: Bbox): boolean {
+  const eq = (x: number, y: number) => Math.abs(x - y) < 1e-6;
+  return eq(a.south, b.south) && eq(a.north, b.north) && eq(a.west, b.west) && eq(a.east, b.east);
+}
+
 function distanceSq(c: { lat: number; lng: number }, b: Bbox): number {
   const lat = (b.south + b.north) / 2;
   const lng = (b.west + b.east) / 2;
@@ -150,6 +155,7 @@ function AppBody() {
   const [locateError, setLocateError] = useState<string | null>(null);
   // After "Near me", a live place search re-runs once the map has moved there.
   const searchAfterMove = useRef(false);
+  const [settleTick, setSettleTick] = useState(0);
 
   const locateMe = async () => {
     setLocating(true);
@@ -160,6 +166,8 @@ function AppBody() {
       setFocus({ lat: p.lat, lng: p.lng, n: Date.now() });
       setSelectedId(null);
       searchAfterMove.current = true;
+      // The map animation takes under a second; check again once it is surely over.
+      setTimeout(() => setSettleTick((n) => n + 1), 1500);
     } catch (e) {
       setLocateError(e instanceof Error ? e.message : "Could not get your location");
       setTimeout(() => setLocateError(null), 5000);
@@ -232,6 +240,8 @@ function AppBody() {
 
   // A live search that was waiting for the user to zoom in runs once they have; so does
   // one after "Near me" moved the map, if the new view is outside the last search.
+  // `settleTick` covers a "Near me" that did not move the map (already there): without it
+  // the request would wait and fire on some later, unrelated pan.
   useEffect(() => {
     if (!bounds || bounds.north - bounds.south > MAX_LIVE_LAT_SPAN) return;
     if (place.status === "zoom") {
@@ -245,7 +255,7 @@ function AppBody() {
         lookupHere();
       }
     }
-  }, [bounds]);
+  }, [bounds, settleTick]);
 
   const pois = place.status === "done" ? place.pois : [];
   const canSearchHere =
@@ -255,7 +265,8 @@ function AppBody() {
     place.status === "done" &&
     !!place.searched &&
     !!bounds &&
-    !contains(place.searched, bounds);
+    // Outside the last search, or inside a cut-short one: a smaller area can be complete.
+    (!contains(place.searched, bounds) || (place.partial && !sameBbox(place.searched, bounds)));
 
   // ---------- Chargers shown ----------
 
@@ -410,7 +421,9 @@ function AppBody() {
           <Text style={[styles.statusText, { flex: 1 }]} numberOfLines={2}>
             {n} {n === 1 ? "charger" : "chargers"} next to {placeLabel}
             {route ? " along the route" : choiceIsLive(choice) ? " in the searched area" : ""}.
-            {place.partial ? " The search was cut short, so some places may be missing." : ""}
+            {place.partial
+              ? ` The search was cut short, so some places may be missing.${route ? "" : " Zoom in and search again for more."}`
+              : ""}
           </Text>
           {canSearchHere ? (
             <Pressable accessibilityRole="button" onPress={() => lookupHere()} hitSlop={8}>

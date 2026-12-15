@@ -12,7 +12,7 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
-import { Bbox, Charger, COLORS, data } from "../data";
+import { Bbox, Charger, COLORS, data, stallsLabel } from "../data";
 import { LatLng } from "../route";
 import { MapProps, markerColor } from "./mapTypes";
 
@@ -157,7 +157,7 @@ export default function SiteMap({
               eventHandlers={{ click: () => onSelect(c) }}
             >
               <Tooltip>
-                {c.name} - {c.network} - {c.stalls} fast stalls
+                {c.name} - {c.network} - {stallsLabel(c.stalls, "fast")}
                 {m ? ` - next to ${m.poi.name}` : ""}
               </Tooltip>
             </CircleMarker>
