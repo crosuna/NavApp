@@ -156,6 +156,19 @@ export function corridor(chargers: Charger[], line: LatLng[], maxOffM: number): 
   return hits.sort((a, b) => a.alongM - b.alongM);
 }
 
+// Longest stretch of the route with no stop: start to the first stop, between stops, and
+// the last stop to the destination. `alongM` are the stops' positions along the route.
+export function longestGap(alongM: number[], totalM: number): number {
+  const stops = [...alongM].sort((a, b) => a - b);
+  let prev = 0;
+  let best = 0;
+  for (const a of stops) {
+    best = Math.max(best, a - prev);
+    prev = a;
+  }
+  return Math.max(best, totalM - prev);
+}
+
 export function formatMiles(m: number): string {
   const mi = m / 1609.344;
   return mi < 10 ? `${mi.toFixed(1)} mi` : `${Math.round(mi)} mi`;

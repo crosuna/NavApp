@@ -11,6 +11,7 @@ export type RouteOption = {
   durationS: number;
   hitCount: number;
   matchCount: number;
+  maxGapM: number;
 };
 
 type Props = {
@@ -61,6 +62,12 @@ export default function RoutePanel({
               {hitCount === 1 ? "charger" : "chargers"} within {corridorMi} mi
               {placeLabel ? `, ${matchCount} next to ${placeLabel}` : ""}.
             </Text>
+            {options[activeIndex] ? (
+              <Text style={styles.summaryText}>
+                Longest stretch without one{placeLabel ? ` next to ${placeLabel}` : ""}:{" "}
+                {formatMiles(options[activeIndex].maxGapM)}
+              </Text>
+            ) : null}
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Clear route" onPress={onClear} hitSlop={8}>
             <Text style={styles.link}>Clear</Text>
@@ -87,6 +94,9 @@ export default function RoutePanel({
                 </Text>
                 <Text style={[styles.optionText, on && styles.optionTextActive]} numberOfLines={1}>
                   {placeLabel ? `${o.matchCount} next to ${placeLabel}` : `${o.hitCount} chargers`}
+                </Text>
+                <Text style={[styles.optionText, on && styles.optionTextActive]} numberOfLines={1}>
+                  Longest gap {formatMiles(o.maxGapM)}
                 </Text>
               </Pressable>
             );

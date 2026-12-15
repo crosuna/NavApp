@@ -29,7 +29,15 @@ import {
   SearchArea,
   THRESHOLDS,
 } from "./src/poi";
-import { corridor, currentPlace, getRoutes, LatLng, resolvePlace, RouteResult } from "./src/route";
+import {
+  corridor,
+  currentPlace,
+  getRoutes,
+  LatLng,
+  longestGap,
+  resolvePlace,
+  RouteResult,
+} from "./src/route";
 
 type Screen = "map" | "list";
 
@@ -265,8 +273,15 @@ function AppBody() {
         durationS: r.durationS,
         hitCount: hitsAll[i]?.length ?? 0,
         matchCount: hitsAll[i]?.filter((h) => matches.has(h.charger.id)).length ?? 0,
+        // With a place picked and found, the gap counts only chargers next to it.
+        maxGapM: longestGap(
+          (hitsAll[i] ?? [])
+            .filter((h) => !(choice && place.status === "done") || matches.has(h.charger.id))
+            .map((h) => h.alongM),
+          r.distanceM
+        ),
       })),
-    [routes, hitsAll, matches]
+    [routes, hitsAll, matches, choice, place.status]
   );
   const hitMap = useMemo(() => (hits ? new Map(hits.map((h) => [h.charger.id, h])) : null), [hits]);
 

@@ -1,5 +1,5 @@
 import { Charger } from "../data";
-import { corridor, distanceToLine, formatDuration, formatMiles, LatLng } from "../route";
+import { corridor, distanceToLine, formatDuration, formatMiles, LatLng, longestGap } from "../route";
 
 const LAT = 34;
 const M_LAT = 1 / 111320;
@@ -60,5 +60,19 @@ describe("formatting", () => {
   it("formats durations", () => {
     expect(formatDuration(45 * 60)).toBe("45 min");
     expect(formatDuration(143 * 60)).toBe("2 h 23 min");
+  });
+});
+
+describe("longestGap", () => {
+  it("counts start, between stops and end", () => {
+    expect(longestGap([30, 50, 120], 150)).toBe(70);
+    expect(longestGap([90], 100)).toBe(90);
+    expect(longestGap([10], 100)).toBe(90);
+  });
+  it("is the whole route with no stops", () => {
+    expect(longestGap([], 100)).toBe(100);
+  });
+  it("does not care about order", () => {
+    expect(longestGap([120, 30, 50], 150)).toBe(70);
   });
 });
