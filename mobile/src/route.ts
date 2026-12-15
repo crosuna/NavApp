@@ -38,16 +38,32 @@ function regionViewbox(): string {
 
 export const MY_LOCATION = "My location";
 
-// Device location. Used only to start a route; never stored or sent anywhere except the
-// routing request.
+const LOCATE_TIMEOUT_MS = 15000;
+
+// Device location, for "Near me" and a route that starts at "My location". Never stored;
+// sent only in the routing request.
 export async function currentPlace(): Promise<Place> {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (perm.status !== "granted") {
-    throw new Error("Location permission was not given. Type a start place instead.");
+    throw new Error(
+      perm.canAskAgain
+        ? "Location permission was not given."
+        : "Location is turned off for NavApp. Allow it in the phone's Settings."
+    );
   }
+  if (Platform.OS !== "web" && !(await Location.hasServicesEnabledAsync())) {
+    throw new Error("Location services are off. Turn them on in the phone's Settings.");
+  }
+  const last = await Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 }).catch(() => null);
+  // A fresh fix can take a long time indoors (or never come); don't wait forever.
   const pos =
-    (await Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 })) ??
-    (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+    last ??
+    (await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Could not find your location in time. Try again.")), LOCATE_TIMEOUT_MS)
+      ),
+    ]));
   return { lat: pos.coords.latitude, lng: pos.coords.longitude, label: MY_LOCATION };
 }
 

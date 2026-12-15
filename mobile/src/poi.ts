@@ -9,6 +9,7 @@ import bundledRaw from "../data/places.json";
 import presetsRaw from "../data/place-presets.json";
 import { Bbox, Charger, inBbox } from "./data";
 import { nominatimSearch } from "./nominatim";
+import { pacer } from "./pace";
 import { distanceToLine, LatLng } from "./route";
 
 export type Preset = {
@@ -164,16 +165,20 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
 // second, where an Overpass regex name search often times out. It returns at most 50
 // results per request ranked by relevance, so the area is split into tiles: a route into
 // chunks along its length, and any tile that comes back full into four smaller ones.
-// It is a shared free service, so requests are capped and run two at a time; if one fails
-// the search stops at once and falls back to Overpass with the time that is left.
+// It is a shared free service that answers bursts with 503 and then refuses connections
+// from that address for a long time (seen 2026-12-15 after 8 quick requests), so requests
+// go one at a time, about a second apart, and are capped. If the cap or the time runs out,
+// or the server turns busy part way, the places found so far come back marked partial;
+// only a search that got no answer at all falls back to the other servers.
 
 const PHOTON_URL = "https://photon.komoot.io/api/";
 const PHOTON_LIMIT = 50;
-const PHOTON_MAX_REQUESTS = 24;
-const PHOTON_CONCURRENCY = 2;
+const PHOTON_MAX_REQUESTS = 20;
+const PHOTON_GAP_MS = 1000;
 const PHOTON_REQUEST_MS = 8000;
 const PHOTON_MAX_DEPTH = 3;
-const ROUTE_CHUNK_M = 30000;
+const ROUTE_CHUNK_M = 50000;
+const photonSlot = pacer(PHOTON_GAP_MS);
 // Only kinds of places people stop at; skips streets, buildings, childcare named "Sprouts" etc.
 const PHOTON_TAGS = ["shop", "amenity", "leisure", "tourism"];
 const SKIP_VALUES = new Set(["parking", "parking_space", "childcare", "kindergarten", "school", "vacant"]);
@@ -254,6 +259,7 @@ function quarters(b: Bbox): Bbox[] {
 }
 
 async function photonTile(text: string, b: Bbox, deadline: number): Promise<any[]> {
+  await photonSlot();
   const left = Math.min(PHOTON_REQUEST_MS, deadline - Date.now());
   if (left < 1000) throw new Error("timed out");
   const params = [
@@ -292,39 +298,49 @@ function parsePhoton(f: any, want: string): Poi | null {
   return { id: `${type}-${p.osm_id}`, name: p.name, lat, lng, outline };
 }
 
-async function photonPois(text: string, area: SearchArea, deadline: number): Promise<Poi[]> {
+async function photonPois(text: string, area: SearchArea, deadline: number): Promise<AttemptResult> {
   const want = normalize(text);
-  if (!want) return [];
+  if (!want) return { pois: [], partial: false, source: "Photon" };
   const queue = searchTiles(area).map((bbox) => ({ bbox, depth: 0 }));
   const found = new Map<string, Poi>();
   let requests = 0;
   let ok = 0;
+  let partial = false;
   let failed: unknown = null;
 
-  async function worker() {
-    while (!failed && queue.length && requests < PHOTON_MAX_REQUESTS && Date.now() < deadline) {
-      const tile = queue.shift()!;
-      requests++;
-      try {
-        const features = await photonTile(text, tile.bbox, deadline);
-        ok++;
-        for (const f of features) {
-          const poi = parsePhoton(f, want);
-          if (poi && !found.has(poi.id)) found.set(poi.id, poi);
-        }
-        if (features.length >= PHOTON_LIMIT && tile.depth < PHOTON_MAX_DEPTH) {
-          for (const q of quarters(tile.bbox)) queue.push({ bbox: q, depth: tile.depth + 1 });
-        }
-      } catch (e) {
-        failed = e ?? new Error("search failed");
+  while (queue.length) {
+    if (requests >= PHOTON_MAX_REQUESTS || deadline - Date.now() < 2000) break;
+    const tile = queue.shift()!;
+    requests++;
+    try {
+      const features = await photonTile(text, tile.bbox, deadline);
+      ok++;
+      for (const f of features) {
+        const poi = parsePhoton(f, want);
+        if (poi && !found.has(poi.id)) found.set(poi.id, poi);
       }
+      if (features.length >= PHOTON_LIMIT) {
+        if (tile.depth < PHOTON_MAX_DEPTH) {
+          for (const q of quarters(tile.bbox)) queue.push({ bbox: q, depth: tile.depth + 1 });
+        } else {
+          partial = true; // still full at the smallest tile size
+        }
+      }
+    } catch (e) {
+      failed = e ?? new Error("search failed");
+      break;
     }
   }
-
-  await Promise.all(Array.from({ length: PHOTON_CONCURRENCY }, worker));
-  // A partial answer could silently miss places, so any failure means "use Overpass".
-  if (failed || !ok) throw failed instanceof Error ? failed : new Error("search failed");
-  return mergeNearby([...found.values()].filter((p) => inArea(p, area)));
+  // Nothing answered: let the next server try.
+  if (!ok) throw failed instanceof Error ? failed : new Error("search failed");
+  if (queue.length || failed) partial = true;
+  return {
+    pois: mergeNearby([...found.values()].filter((p) => inArea(p, area))),
+    partial,
+    source: "Photon",
+    // Busy part way: rest the server before the next search.
+    trouble: failed != null,
+  };
 }
 
 // The same store is often mapped twice (building + a point inside it). Keep one per 150 m,
@@ -497,7 +513,9 @@ async function nominatimPois(choice: PoiChoice, area: SearchArea, deadline: numb
 const DOWN_MS = 3 * 60 * 1000;
 const downUntil = new Map<string, number>();
 
-type Attempt = { name: string; run: (deadline: number) => Promise<PoiResult>; budgetMs?: number };
+// trouble: the server answered in part, then failed; skip it for a while like a failure.
+type AttemptResult = PoiResult & { trouble?: boolean };
+type Attempt = { name: string; run: (deadline: number) => Promise<AttemptResult>; budgetMs?: number };
 
 function friendly(e: unknown): string {
   if (e instanceof Error) {
@@ -588,14 +606,7 @@ async function liveLookup(choice: PoiChoice, area: SearchArea): Promise<PoiResul
   const attempts: Attempt[] =
     choice.kind === "custom"
       ? [
-          {
-            name: "photon",
-            run: async (d) => ({
-              pois: await photonPois(choice.text.trim(), area, d),
-              partial: false,
-              source: "Photon",
-            }),
-          },
+          { name: "photon", run: (d) => photonPois(choice.text.trim(), area, d) },
           nominatim,
           overpass,
         ]
@@ -614,8 +625,9 @@ async function liveLookup(choice: PoiChoice, area: SearchArea): Promise<PoiResul
     if (deadline - Date.now() < 3000) break;
     const d = a.budgetMs ? Math.min(deadline, Date.now() + a.budgetMs) : deadline;
     try {
-      const result = await a.run(d);
-      downUntil.delete(a.name);
+      const { trouble, ...result } = await a.run(d);
+      if (trouble) downUntil.set(a.name, Date.now() + DOWN_MS);
+      else downUntil.delete(a.name);
       return result;
     } catch (e) {
       lastErr = e;

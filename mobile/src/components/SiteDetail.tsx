@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   cityLabel,
   Charger,
@@ -123,11 +124,13 @@ function NotesSection({ siteId }: { siteId: string }) {
 
 export default function SiteDetail({ site, match, placeLabel, onClose }: Props) {
   const { latestCode } = useSiteNotes(site.id);
+  // Keep the card above the iPhone home indicator / Android gesture bar.
+  const insets = useSafeAreaInsets();
 
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={styles.wrap}
+      style={[styles.wrap, { paddingBottom: insets.bottom }]}
       pointerEvents="box-none"
     >
       <View style={styles.sheet}>

@@ -111,6 +111,14 @@ export default function SiteMap({
     () => (region.latitudeDelta > PLACES_MAX_LAT_DELTA ? [] : pois.filter((p) => inRegion(p, region))),
     [pois, region]
   );
+  // Custom-view markers with tracksViewChanges off can be captured before they have drawn
+  // (blank on Android). Track briefly after the set changes, then stop for speed.
+  const [trackPlaces, setTrackPlaces] = useState(true);
+  useEffect(() => {
+    setTrackPlaces(true);
+    const t = setTimeout(() => setTrackPlaces(false), 800);
+    return () => clearTimeout(t);
+  }, [visiblePois]);
 
   return (
     <MapView
@@ -150,7 +158,7 @@ export default function SiteMap({
           coordinate={{ latitude: p.lat, longitude: p.lng }}
           title={p.name}
           anchor={{ x: 0.5, y: 0.5 }}
-          tracksViewChanges={false}
+          tracksViewChanges={trackPlaces}
         >
           <View style={styles.placeDot} />
         </Marker>

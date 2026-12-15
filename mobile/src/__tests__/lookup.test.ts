@@ -105,6 +105,38 @@ describe("typed place search", () => {
     expect(res.pois.map((p) => p.id)).toEqual(["node-9"]);
     expect(calls).toHaveLength(1);
   });
+
+  it("splits a full answer, one request at a time, and keeps what it found if Photon turns busy", async () => {
+    const { getPois } = load();
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const calls: string[] = [];
+    (globalThis as any).fetch = jest.fn(async (url: string) => {
+      calls.push(url);
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 20));
+      inFlight--;
+      if (!url.includes("photon")) throw new Error(`unexpected ${url}`);
+      if (calls.length > 1) return { ok: false, status: 503 } as Response;
+      // A full page of 50: the area must be split into quarters.
+      const features = Array.from({ length: 50 }, (_, i) => ({
+        geometry: { coordinates: [-117.2 + i * 0.005, 32.7 + i * 0.005] },
+        properties: { osm_type: "N", osm_id: i, osm_key: "amenity", osm_value: "fast_food", name: "McDonald's" },
+      }));
+      return { ok: true, status: 200, json: async () => ({ features }) } as Response;
+    });
+    const res = await getPois({ kind: "custom", text: "mcdonalds" }, SD);
+    expect(res).toMatchObject({ source: "Photon", partial: true });
+    expect(res.pois.length).toBeGreaterThan(10);
+    expect(calls).toHaveLength(2);
+    expect(maxInFlight).toBe(1);
+
+    // Photon turned busy, so it rests: a new search does not ask it.
+    calls.length = 0;
+    await getPois({ kind: "custom", text: "Panera" }, SD).catch(() => undefined);
+    expect(calls.some((u) => u.includes("photon"))).toBe(false);
+  });
 });
 
 describe("category search", () => {

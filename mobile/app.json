@@ -25,7 +25,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "NavApp uses your location as the start of a route to find chargers along the way."
+          "locationWhenInUsePermission": "NavApp uses your location to show chargers near you and to start a route from where you are."
         }
       ]
     ]

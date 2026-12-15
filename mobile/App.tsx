@@ -1,7 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import PlacePicker from "./src/components/PlacePicker";
 import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
 import SiteDetail from "./src/components/SiteDetail";
@@ -114,6 +114,17 @@ function AppBody() {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [bounds, setBounds] = useState<Bbox | null>(null);
+  const insets = useSafeAreaInsets();
+
+  // Android back button: close the detail card instead of leaving the app.
+  useEffect(() => {
+    if (!selectedId) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setSelectedId(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [selectedId]);
 
   const [choice, setChoice] = useState<PoiChoice | null>(null);
   const [onlyMatched, setOnlyMatched] = useState(true);
@@ -399,7 +410,7 @@ function AppBody() {
           <Text style={[styles.statusText, { flex: 1 }]} numberOfLines={2}>
             {n} {n === 1 ? "charger" : "chargers"} next to {placeLabel}
             {route ? " along the route" : choiceIsLive(choice) ? " in the searched area" : ""}.
-            {place.partial ? " Backup search used; some places may be missing." : ""}
+            {place.partial ? " The search was cut short, so some places may be missing." : ""}
           </Text>
           {canSearchHere ? (
             <Pressable accessibilityRole="button" onPress={() => lookupHere()} hitSlop={8}>
@@ -589,7 +600,7 @@ function AppBody() {
         ) : null}
 
         {screen === "map" && !selected ? (
-          <View style={styles.locateWrap} pointerEvents="box-none">
+          <View style={[styles.locateWrap, { bottom: 28 + insets.bottom }]} pointerEvents="box-none">
             {locateError ? <Text style={styles.locateError}>{locateError}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel="Near me: center the map on my location" onPress={locateMe} disabled={locating} style={styles.locateBtn} hitSlop={6}>
               {locating ? (
