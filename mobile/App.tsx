@@ -17,6 +17,7 @@ import {
   searchChargers,
 } from "./src/data";
 import { NotesProvider } from "./src/notes";
+import { addRecent, loadPrefs, savePrefs } from "./src/prefs";
 import {
   choiceIsLive,
   choiceLabel,
@@ -119,6 +120,25 @@ function AppBody() {
   const [corridorMi, setCorridorMi] = useState<CorridorMiles>(2);
   // On a phone the full header can take half the screen; collapsed, it is one summary line.
   const [collapsed, setCollapsed] = useState(false);
+
+  // ---------- Saved settings ----------
+
+  const [recent, setRecent] = useState<string[]>([]);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+
+  useEffect(() => {
+    loadPrefs().then((p) => {
+      if (p.network) setNetwork(p.network);
+      if (p.corridorMi) setCorridorMi(p.corridorMi);
+      if (p.recent) setRecent(p.recent);
+      if (p.choice !== undefined) setChoice(p.choice);
+      setPrefsLoaded(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (prefsLoaded) savePrefs({ network, choice, corridorMi, recent });
+  }, [prefsLoaded, network, choice, corridorMi, recent]);
 
   const placeLabel = choice ? choiceLabel(choice) : null;
 
@@ -380,10 +400,13 @@ function AppBody() {
           <>
             <PlacePicker
               choice={choice}
+              recent={recent}
+              onForgetRecent={(t) => setRecent((list) => list.filter((x) => x !== t))}
               onChange={(c) => {
                 setChoice(c);
                 setOnlyMatched(true);
                 setSelectedId(null);
+                if (c?.kind === "custom") setRecent((list) => addRecent(list, c.text));
               }}
             />
             <View style={styles.searchRow}>

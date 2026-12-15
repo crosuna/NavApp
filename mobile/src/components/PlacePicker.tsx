@@ -1,30 +1,59 @@
-// Pick the kind of place to find chargers next to: a preset chip or any typed brand / name.
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+// Pick the kind of place to find chargers next to: a preset chip, a recent typed search,
+// or any typed brand / name. Long-press a recent chip to remove it.
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from "react-native";
 import { COLORS } from "../data";
 import { PoiChoice, PRESETS } from "../poi";
 
 type Props = {
   choice: PoiChoice | null;
   onChange: (c: PoiChoice | null) => void;
+  recent?: string[];
+  onForgetRecent?: (text: string) => void;
 };
 
-export default function PlacePicker({ choice, onChange }: Props) {
+export default function PlacePicker({ choice, onChange, recent = [], onForgetRecent }: Props) {
   const [otherOpen, setOtherOpen] = useState(false);
   const [text, setText] = useState("");
 
-  const activeId = choice ? (choice.kind === "preset" ? choice.preset.id : "custom") : "none";
+  const customText = choice?.kind === "custom" ? choice.text : null;
+  const customIsRecent = !!customText && recent.some((r) => r.toLowerCase() === customText.toLowerCase());
+  const activeId = !choice
+    ? "none"
+    : choice.kind === "preset"
+      ? choice.preset.id
+      : customIsRecent
+        ? `recent:${customText!.toLowerCase()}`
+        : "custom";
 
   const submitOther = () => {
     const t = text.trim();
     if (t.length < 2) return;
     onChange({ kind: "custom", text: t });
+    setOtherOpen(false);
+    setText("");
   };
 
-  const chip = (id: string, label: string, onPress: () => void) => (
+  // Keep the selected chip in view (e.g. a saved choice at the end of the row on launch).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const chipX = useRef(new Map<string, number>());
+  useEffect(() => {
+    const x = chipX.current.get(activeId);
+    if (x != null) scrollRef.current?.scrollTo({ x: Math.max(0, x - 40), animated: true });
+  }, [activeId]);
+
+  const chip = (id: string, label: string, onPress: () => void, onLongPress?: () => void) => (
     <Pressable
       key={id}
       onPress={onPress}
+      onLongPress={onLongPress}
+      onLayout={(e) => {
+        const first = !chipX.current.has(id);
+        chipX.current.set(id, e.nativeEvent.layout.x);
+        if (first && id === activeId && id !== "none") {
+          scrollRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 40), animated: false });
+        }
+      }}
       style={[styles.chip, activeId === id && styles.chipActive]}
     >
       <Text style={[styles.chipText, activeId === id && styles.chipTextActive]}>{label}</Text>
@@ -38,6 +67,7 @@ export default function PlacePicker({ choice, onChange }: Props) {
           Next to
         </Text>
         <ScrollView
+          ref={scrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chips}
@@ -53,7 +83,18 @@ export default function PlacePicker({ choice, onChange }: Props) {
               onChange({ kind: "preset", preset: p });
             })
           )}
-          {chip("custom", choice?.kind === "custom" ? choice.text : "Other...", () =>
+          {recent.map((r) =>
+            chip(
+              `recent:${r.toLowerCase()}`,
+              r,
+              () => {
+                setOtherOpen(false);
+                onChange({ kind: "custom", text: r });
+              },
+              onForgetRecent ? () => onForgetRecent(r) : undefined
+            )
+          )}
+          {chip("custom", customText && !customIsRecent ? customText : "Other...", () =>
             setOtherOpen(true)
           )}
         </ScrollView>
