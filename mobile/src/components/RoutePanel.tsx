@@ -62,7 +62,7 @@ export default function RoutePanel({
               {placeLabel ? `, ${matchCount} next to ${placeLabel}` : ""}.
             </Text>
           </View>
-          <Pressable onPress={onClear} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear route" onPress={onClear} hitSlop={8}>
             <Text style={styles.link}>Clear</Text>
           </Pressable>
         </View>
@@ -75,6 +75,8 @@ export default function RoutePanel({
             const extra = Math.round((o.durationS - fastest) / 60);
             return (
               <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
                 key={i}
                 onPress={() => onSelectRoute(i)}
                 style={[styles.option, on && styles.optionActive]}
@@ -102,7 +104,7 @@ export default function RoutePanel({
               style={[styles.input, { flex: 1 }, from === MY_LOCATION && styles.inputMine]}
               autoCorrect={false}
             />
-            <Pressable onPress={() => setFrom(MY_LOCATION)} hitSlop={6} style={styles.mine}>
+            <Pressable accessibilityRole="button" onPress={() => setFrom(MY_LOCATION)} hitSlop={6} style={styles.mine}>
               <Text style={styles.mineText}>My location</Text>
             </Pressable>
           </View>
@@ -124,6 +126,8 @@ export default function RoutePanel({
         <View style={styles.segmented}>
           {CORRIDOR_OPTIONS.map((mi) => (
             <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: corridorMi === mi }}
               key={mi}
               onPress={() => onCorridorChange(mi)}
               style={[styles.segment, corridorMi === mi && styles.segmentActive]}
@@ -137,6 +141,8 @@ export default function RoutePanel({
         <View style={{ flex: 1 }} />
         {route ? null : (
           <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canGo, busy }}
             onPress={() => onPlan(from, to)}
             disabled={!canGo}
             style={[styles.go, !canGo && { opacity: 0.4 }]}

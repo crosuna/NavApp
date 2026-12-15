@@ -29,6 +29,8 @@ export default function SiteList({ chargers, matches, selectedId, onSelect, rout
         const m = matches.get(c.id);
         return (
           <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: c.id === selectedId }}
             onPress={() => onSelect(c)}
             style={[styles.row, c.id === selectedId && styles.rowSelected]}
           >

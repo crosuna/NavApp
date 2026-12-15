@@ -75,7 +75,7 @@ function NotesSection({ siteId }: { siteId: string }) {
               <Text style={styles.noteText}>{n.text}</Text>
               <Text style={styles.noteDate}>{new Date(n.createdAt).toLocaleDateString()}</Text>
             </View>
-            <Pressable onPress={() => remove(n.id)} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Delete note" onPress={() => remove(n.id)} hitSlop={8}>
               <Text style={styles.delete}>Delete</Text>
             </Pressable>
           </View>
@@ -86,6 +86,8 @@ function NotesSection({ siteId }: { siteId: string }) {
         <View style={styles.kindToggle}>
           {(["code", "tip"] as NoteKind[]).map((k) => (
             <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: kind === k }}
               key={k}
               onPress={() => setKind(k)}
               style={[styles.kindBtn, kind === k && styles.kindBtnActive]}
@@ -106,6 +108,8 @@ function NotesSection({ siteId }: { siteId: string }) {
           returnKeyType="done"
         />
         <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !text.trim() }}
           onPress={submit}
           style={[styles.addBtn, !text.trim() && { opacity: 0.4 }]}
           disabled={!text.trim()}
@@ -136,7 +140,7 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
               {site.name === site.address ? cityLabel(site) : `${site.address}, ${cityLabel(site)}`}
             </Text>
           </View>
-          <Pressable onPress={onClose} hitSlop={12} style={styles.close}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close site details" onPress={onClose} hitSlop={12} style={styles.close}>
             <Text style={styles.closeText}>Close</Text>
           </Pressable>
         </View>
@@ -163,6 +167,7 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
         </ScrollView>
 
         <Pressable
+          accessibilityRole="button"
           style={styles.button}
           onPress={() => openDirections(site.lat, site.lng, `${site.name}, ${cityLabel(site)}`)}
         >

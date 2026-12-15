@@ -44,6 +44,9 @@ export default function PlacePicker({ choice, onChange, recent = [], onForgetRec
 
   const chip = (id: string, label: string, onPress: () => void, onLongPress?: () => void) => (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: activeId === id }}
+      accessibilityHint={onLongPress ? "Long-press to remove from recent searches" : undefined}
       key={id}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -113,6 +116,8 @@ export default function PlacePicker({ choice, onChange, recent = [], onForgetRec
             returnKeyType="search"
           />
           <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: text.trim().length < 2 }}
             onPress={submitOther}
             disabled={text.trim().length < 2}
             style={[styles.find, text.trim().length < 2 && { opacity: 0.4 }]}

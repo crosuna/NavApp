@@ -53,6 +53,8 @@ function Segmented<T extends string>({
     <View style={styles.segmented}>
       {options.map((o) => (
         <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === o.value }}
           key={o.value}
           onPress={() => onChange(o.value)}
           style={[styles.segment, value === o.value && styles.segmentActive]}
@@ -369,7 +371,7 @@ function AppBody() {
       return (
         <View style={styles.statusRow}>
           <Text style={[styles.statusText, { color: COLORS.error, flex: 1 }]}>{place.error}</Text>
-          <Pressable onPress={() => lookupHere()} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => lookupHere()} hitSlop={8}>
             <Text style={styles.link}>Retry</Text>
           </Pressable>
         </View>
@@ -385,11 +387,11 @@ function AppBody() {
             {place.partial ? " Backup search used; some places may be missing." : ""}
           </Text>
           {canSearchHere ? (
-            <Pressable onPress={() => lookupHere()} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => lookupHere()} hitSlop={8}>
               <Text style={styles.link}>Search this area</Text>
             </Pressable>
           ) : null}
-          <Pressable onPress={() => setOnlyMatched(!onlyMatched)} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => setOnlyMatched(!onlyMatched)} hitSlop={8}>
             <Text style={styles.link}>{onlyMatched ? "Show all" : "Only these"}</Text>
           </Pressable>
         </View>
@@ -426,7 +428,7 @@ function AppBody() {
         </View>
 
         {collapsed ? (
-          <Pressable onPress={() => setCollapsed(false)} style={styles.summaryRow} hitSlop={4}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Edit search: ${summary}`} onPress={() => setCollapsed(false)} style={styles.summaryRow} hitSlop={4}>
             <Text style={styles.summaryText} numberOfLines={1}>
               {summary}
             </Text>
@@ -459,11 +461,13 @@ function AppBody() {
                 clearButtonMode="while-editing"
               />
               {query ? (
-                <Pressable onPress={() => setQuery("")} hitSlop={8}>
+                <Pressable accessibilityRole="button" onPress={() => setQuery("")} hitSlop={8}>
                   <Text style={styles.clear}>Clear</Text>
                 </Pressable>
               ) : null}
               <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: routeOpen }}
                 onPress={() => (routeOpen ? closeRoute() : setRouteOpen(true))}
                 style={[styles.routeBtn, routeOpen && styles.routeBtnActive]}
               >
@@ -501,7 +505,7 @@ function AppBody() {
         <View style={styles.statusWrap}>
           <View style={{ flex: 1 }}>{statusLine}</View>
           {!collapsed ? (
-            <Pressable onPress={() => setCollapsed(true)} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => setCollapsed(true)} hitSlop={8}>
               <Text style={[styles.link, styles.hideLink]}>Hide</Text>
             </Pressable>
           ) : null}
@@ -572,7 +576,7 @@ function AppBody() {
         {screen === "map" && !selected ? (
           <View style={styles.locateWrap} pointerEvents="box-none">
             {locateError ? <Text style={styles.locateError}>{locateError}</Text> : null}
-            <Pressable onPress={locateMe} disabled={locating} style={styles.locateBtn} hitSlop={6}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Near me: center the map on my location" onPress={locateMe} disabled={locating} style={styles.locateBtn} hitSlop={6}>
               {locating ? (
                 <ActivityIndicator size="small" color={COLORS.route} />
               ) : (
