@@ -60,6 +60,7 @@ export const COLORS = {
   none: "#3E4A59",
   place: "#7B3FE4",
   route: "#1A73E8",
+  routeAlt: "#8A96A3",
   bg: "#F4F5F7",
   card: "#FFFFFF",
   text: "#171A1F",

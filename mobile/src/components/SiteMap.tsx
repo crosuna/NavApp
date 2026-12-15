@@ -46,7 +46,9 @@ export default function SiteMap({
   pois,
   selectedId,
   onSelect,
-  routeLine,
+  routeLines = [],
+  activeRoute = 0,
+  onRouteSelect,
   onBoundsChange,
 }: MapProps) {
   const mapRef = useRef<MapView>(null);
@@ -74,14 +76,17 @@ export default function SiteMap({
     }
   }, [selectedId]);
 
+  // Fit all route options when a new set arrives (not when switching between them).
+  const routesKey = routeLines.map((l) => `${l.length}:${l[0]?.lat}`).join("|");
   useEffect(() => {
-    if (routeLine?.length && mapRef.current) {
+    const pts = routeLines.flat();
+    if (pts.length && mapRef.current) {
       mapRef.current.fitToCoordinates(
-        routeLine.map((p) => ({ latitude: p.lat, longitude: p.lng })),
+        pts.map((p) => ({ latitude: p.lat, longitude: p.lng })),
         { edgePadding: { top: 40, right: 40, bottom: 40, left: 40 }, animated: true }
       );
     }
-  }, [routeLine]);
+  }, [routesKey]);
 
   const visibleChargers = useMemo(
     () =>
@@ -107,11 +112,25 @@ export default function SiteMap({
       }}
       showsUserLocation={false}
     >
-      {routeLine?.length ? (
+      {routeLines.map((line, i) =>
+        i === activeRoute ? null : (
+          <Polyline
+            key={`alt-${i}-${line.length}`}
+            coordinates={line.map((p) => ({ latitude: p.lat, longitude: p.lng }))}
+            strokeColor={COLORS.routeAlt}
+            strokeWidth={6}
+            tappable
+            onPress={() => onRouteSelect?.(i)}
+          />
+        )
+      )}
+      {routeLines[activeRoute]?.length ? (
         <Polyline
-          coordinates={routeLine.map((p) => ({ latitude: p.lat, longitude: p.lng }))}
+          key={`active-${activeRoute}-${routeLines[activeRoute].length}`}
+          coordinates={routeLines[activeRoute].map((p) => ({ latitude: p.lat, longitude: p.lng }))}
           strokeColor={COLORS.route}
           strokeWidth={5}
+          zIndex={2}
         />
       ) : null}
       {visiblePois.map((p) => (

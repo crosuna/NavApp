@@ -8,7 +8,10 @@ export type MapProps = {
   pois: Poi[];
   selectedId: string | null;
   onSelect: (c: Charger) => void;
-  routeLine?: LatLng[] | null;
+  // Every route option; the active one is drawn on top in color, the others in gray.
+  routeLines?: LatLng[][];
+  activeRoute?: number;
+  onRouteSelect?: (index: number) => void;
   onBoundsChange?: (b: Bbox) => void;
 };
 

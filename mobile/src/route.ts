@@ -84,22 +84,24 @@ export async function geocode(query: string): Promise<Place> {
   };
 }
 
-export async function getRoute(from: Place, to: Place): Promise<RouteResult> {
+// Up to three driving routes, fastest first. OSRM returns alternatives only when there
+// are real ones, so often there is just one.
+export async function getRoutes(from: Place, to: Place): Promise<RouteResult[]> {
   const url =
     `https://router.project-osrm.org/route/v1/driving/` +
-    `${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+    `${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&alternatives=3`;
   const res = await fetch(url, { headers: HEADERS });
   if (!res.ok) throw new Error(`Routing failed (${res.status})`);
   const json = await res.json();
-  const r = json.routes?.[0];
-  if (json.code !== "Ok" || !r) throw new Error("No driving route found");
-  return {
+  const routes: any[] = json.routes ?? [];
+  if (json.code !== "Ok" || !routes.length) throw new Error("No driving route found");
+  return routes.slice(0, 3).map((r) => ({
     from,
     to,
     line: r.geometry.coordinates.map(([lng, lat]: [number, number]) => ({ lat, lng })),
     distanceM: r.distance,
     durationS: r.duration,
-  };
+  }));
 }
 
 const R = 6371000;

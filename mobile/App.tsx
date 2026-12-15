@@ -28,7 +28,7 @@ import {
   SearchArea,
   THRESHOLDS,
 } from "./src/poi";
-import { corridor, getRoute, resolvePlace, RouteResult } from "./src/route";
+import { corridor, getRoutes, resolvePlace, RouteResult } from "./src/route";
 
 type Screen = "map" | "list";
 
@@ -110,7 +110,10 @@ function AppBody() {
   const lookupId = useRef(0);
 
   const [routeOpen, setRouteOpen] = useState(false);
-  const [route, setRoute] = useState<RouteResult | null>(null);
+  // Up to three routes from OSRM; the active one drives the list and map highlight.
+  const [routes, setRoutes] = useState<RouteResult[]>([]);
+  const [routeIdx, setRouteIdx] = useState(0);
+  const route = routes[routeIdx] ?? null;
   const [routeBusy, setRouteBusy] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [corridorMi, setCorridorMi] = useState<CorridorMiles>(2);
@@ -139,7 +142,7 @@ function AppBody() {
     if (route) {
       // Along the route: the corridor plus the "near" distance, so edge chargers still match.
       const radiusM = corridorMi * 1609.344 + THRESHOLDS.point.near;
-      runLookup(c, { kind: "route", line: route.line, radiusM }, null);
+      runLookup(c, { kind: "route", lines: routes.map((r) => r.line), radiusM }, null);
     } else if (!choiceIsLive(c)) {
       runLookup(c, { kind: "bbox", bbox: data.region.bbox }, data.region.bbox);
     } else if (bounds && bounds.north - bounds.south <= MAX_LIVE_LAT_SPAN) {
@@ -158,7 +161,7 @@ function AppBody() {
       return;
     }
     lookupHere(choice);
-  }, [choice, route, corridorMi]);
+  }, [choice, routes, corridorMi]);
 
   // A live search that was waiting for the user to zoom in runs once they have.
   useEffect(() => {
@@ -183,12 +186,30 @@ function AppBody() {
     () => searchChargers(filterNetwork(data.chargers, network), query),
     [network, query]
   );
-  const hits = useMemo(
-    () => (route ? corridor(base, route.line, corridorMi * 1609.344) : null),
-    [base, route, corridorMi]
+  const hitsAll = useMemo(
+    () => routes.map((r) => corridor(base, r.line, corridorMi * 1609.344)),
+    [base, routes, corridorMi]
   );
+  const hits = routes.length ? (hitsAll[routeIdx] ?? null) : null;
   const inScope = useMemo(() => (hits ? hits.map((h) => h.charger) : base), [base, hits]);
-  const matches = useMemo(() => matchChargers(inScope, pois), [inScope, pois]);
+  // Matched over every route's chargers, so each route option can show its own count.
+  const matchPool = useMemo(() => {
+    if (!routes.length) return base;
+    const byId = new Map<string, Charger>();
+    for (const list of hitsAll) for (const h of list) byId.set(h.charger.id, h.charger);
+    return [...byId.values()];
+  }, [base, routes, hitsAll]);
+  const matches = useMemo(() => matchChargers(matchPool, pois), [matchPool, pois]);
+  const routeOptions = useMemo(
+    () =>
+      routes.map((r, i) => ({
+        distanceM: r.distanceM,
+        durationS: r.durationS,
+        hitCount: hitsAll[i]?.length ?? 0,
+        matchCount: hitsAll[i]?.filter((h) => matches.has(h.charger.id)).length ?? 0,
+      })),
+    [routes, hitsAll, matches]
+  );
   const hitMap = useMemo(() => (hits ? new Map(hits.map((h) => [h.charger.id, h])) : null), [hits]);
 
   const filtering = !!choice && onlyMatched && place.status === "done";
@@ -230,7 +251,8 @@ function AppBody() {
     try {
       const a = await resolvePlace(from);
       const b = await resolvePlace(to);
-      setRoute(await getRoute(a, b));
+      setRoutes(await getRoutes(a, b));
+      setRouteIdx(0);
       setSelectedId(null);
       setCollapsed(true);
     } catch (e) {
@@ -241,7 +263,8 @@ function AppBody() {
   };
 
   const closeRoute = () => {
-    setRoute(null);
+    setRoutes([]);
+    setRouteIdx(0);
     setRouteError(null);
     setRouteOpen(false);
     setSelectedId(null);
@@ -251,7 +274,9 @@ function AppBody() {
 
   const summary = [
     placeLabel ? `Next to ${placeLabel}` : "Any place",
-    route ? `${route.from.label} to ${route.to.label}, ${corridorMi} mi` : null,
+    route
+      ? `${route.from.label} to ${route.to.label}${routes.length > 1 ? ` (route ${"ABC"[routeIdx]})` : ""}, ${corridorMi} mi`
+      : null,
     query ? `"${query}"` : null,
   ]
     .filter(Boolean)
@@ -397,10 +422,17 @@ function AppBody() {
                 onCorridorChange={setCorridorMi}
                 hitCount={hits?.length ?? 0}
                 matchCount={hits ? hits.filter((h) => matches.has(h.charger.id)).length : 0}
+                options={routeOptions}
+                activeIndex={routeIdx}
+                onSelectRoute={(i) => {
+                  setRouteIdx(i);
+                  setSelectedId(null);
+                }}
                 placeLabel={place.status === "done" ? placeLabel : null}
                 onPlan={planRoute}
                 onClear={() => {
-                  setRoute(null);
+                  setRoutes([]);
+                  setRouteIdx(0);
                   setSelectedId(null);
                 }}
               />
@@ -425,7 +457,12 @@ function AppBody() {
             pois={poisShown}
             selectedId={selectedId}
             onSelect={select}
-            routeLine={route?.line ?? null}
+            routeLines={routes.map((r) => r.line)}
+            activeRoute={routeIdx}
+            onRouteSelect={(i) => {
+              setRouteIdx(i);
+              setSelectedId(null);
+            }}
             onBoundsChange={setBounds}
           />
         ) : (

@@ -53,7 +53,7 @@ export type PoiResult = { pois: Poi[]; partial: boolean; source: string };
 
 export type SearchArea =
   | { kind: "bbox"; bbox: Bbox }
-  | { kind: "route"; line: LatLng[]; radiusM: number };
+  | { kind: "route"; lines: LatLng[][]; radiusM: number };
 
 // Distance thresholds. Store outlines: to the nearest wall. Points: to the point.
 export const THRESHOLDS = {
@@ -104,7 +104,7 @@ function bundledPois(preset: Preset): Poi[] {
 
 function inArea(p: LatLng, area: SearchArea): boolean {
   if (area.kind === "bbox") return inBbox(p, area.bbox);
-  return distanceToLine(p, area.line).offM <= area.radiusM;
+  return area.lines.some((line) => distanceToLine(p, line).offM <= area.radiusM);
 }
 
 // ---------- Live lookup ----------
@@ -134,15 +134,19 @@ function simplify(line: LatLng[], maxPoints = 120): LatLng[] {
   return out;
 }
 
-function areaFilter(area: SearchArea): string {
+// One Overpass area filter per route line (or one for the box).
+function areaFilters(area: SearchArea): string[] {
   if (area.kind === "bbox") {
     const b = area.bbox;
-    return `(${b.south.toFixed(4)},${b.west.toFixed(4)},${b.north.toFixed(4)},${b.east.toFixed(4)})`;
+    return [`(${b.south.toFixed(4)},${b.west.toFixed(4)},${b.north.toFixed(4)},${b.east.toFixed(4)})`];
   }
-  const pts = simplify(area.line)
-    .map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`)
-    .join(",");
-  return `(around:${Math.round(area.radiusM)},${pts})`;
+  const per = Math.max(40, Math.floor(120 / area.lines.length));
+  return area.lines.map((line) => {
+    const pts = simplify(line, per)
+      .map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`)
+      .join(",");
+    return `(around:${Math.round(area.radiusM)},${pts})`;
+  });
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
@@ -201,22 +205,41 @@ function bboxOf(points: LatLng[]): Bbox {
   return b;
 }
 
-function searchTiles(area: SearchArea): Bbox[] {
-  if (area.kind === "bbox") return [area.bbox];
+function lineTiles(line: LatLng[], radiusM: number): Bbox[] {
   const tiles: Bbox[] = [];
-  let chunk: LatLng[] = [area.line[0]];
+  let chunk: LatLng[] = [line[0]];
   let run = 0;
-  for (let i = 1; i < area.line.length; i++) {
-    run += pointMeters(area.line[i - 1], area.line[i]);
-    chunk.push(area.line[i]);
-    if (run >= ROUTE_CHUNK_M || i === area.line.length - 1) {
-      tiles.push(expandBbox(bboxOf(chunk), area.radiusM));
-      chunk = [area.line[i]];
+  for (let i = 1; i < line.length; i++) {
+    run += pointMeters(line[i - 1], line[i]);
+    chunk.push(line[i]);
+    if (run >= ROUTE_CHUNK_M || i === line.length - 1) {
+      tiles.push(expandBbox(bboxOf(chunk), radiusM));
+      chunk = [line[i]];
       run = 0;
     }
   }
-  if (!tiles.length) tiles.push(expandBbox(bboxOf(area.line), area.radiusM));
+  if (!tiles.length) tiles.push(expandBbox(bboxOf(line), radiusM));
   return tiles;
+}
+
+function covers(outer: Bbox, inner: Bbox): boolean {
+  return (
+    inner.south >= outer.south && inner.north <= outer.north &&
+    inner.west >= outer.west && inner.east <= outer.east
+  );
+}
+
+// Search boxes for an area. Alternative routes share most of their length, so a box that
+// sits inside one already listed is dropped.
+function searchTiles(area: SearchArea): Bbox[] {
+  if (area.kind === "bbox") return [area.bbox];
+  const out: Bbox[] = [];
+  for (const line of area.lines) {
+    for (const t of lineTiles(line, area.radiusM)) {
+      if (!out.some((o) => covers(o, t))) out.push(t);
+    }
+  }
+  return out;
 }
 
 function quarters(b: Bbox): Bbox[] {
@@ -319,9 +342,8 @@ function mergeNearby(pois: Poi[]): Poi[] {
 // ---------- Overpass ----------
 
 async function overpassPois(choice: PoiChoice, area: SearchArea, deadline: number): Promise<Poi[]> {
-  const filter = areaFilter(area);
-  const body = selectorsFor(choice)
-    .map((s) => `nwr${s}${filter};`)
+  const body = areaFilters(area)
+    .flatMap((filter) => selectorsFor(choice).map((s) => `nwr${s}${filter};`))
     .join("\n");
   const query = `[out:json][timeout:40];\n(\n${body}\n);\nout geom ${MAX_RESULTS};`;
 

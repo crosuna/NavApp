@@ -6,6 +6,13 @@ import { formatDuration, formatMiles, MY_LOCATION, RouteResult } from "../route"
 export const CORRIDOR_OPTIONS = [1, 2, 5] as const;
 export type CorridorMiles = (typeof CORRIDOR_OPTIONS)[number];
 
+export type RouteOption = {
+  distanceM: number;
+  durationS: number;
+  hitCount: number;
+  matchCount: number;
+};
+
 type Props = {
   route: RouteResult | null;
   busy: boolean;
@@ -15,6 +22,9 @@ type Props = {
   hitCount: number;
   matchCount: number;
   placeLabel: string | null;
+  options: RouteOption[];
+  activeIndex: number;
+  onSelectRoute: (index: number) => void;
   onPlan: (from: string, to: string) => void;
   onClear: () => void;
 };
@@ -28,6 +38,9 @@ export default function RoutePanel({
   hitCount,
   matchCount,
   placeLabel,
+  options,
+  activeIndex,
+  onSelectRoute,
   onPlan,
   onClear,
 }: Props) {
@@ -53,7 +66,32 @@ export default function RoutePanel({
             <Text style={styles.link}>Clear</Text>
           </Pressable>
         </View>
-      ) : (
+      ) : null}
+      {route && options.length > 1 ? (
+        <View style={styles.options}>
+          {options.map((o, i) => {
+            const on = i === activeIndex;
+            const fastest = Math.min(...options.map((x) => x.durationS));
+            const extra = Math.round((o.durationS - fastest) / 60);
+            return (
+              <Pressable
+                key={i}
+                onPress={() => onSelectRoute(i)}
+                style={[styles.option, on && styles.optionActive]}
+              >
+                <Text style={[styles.optionTitle, on && styles.optionTextActive]}>
+                  Route {"ABC"[i]}
+                  {extra > 0 ? ` +${extra} min` : ""}
+                </Text>
+                <Text style={[styles.optionText, on && styles.optionTextActive]} numberOfLines={1}>
+                  {placeLabel ? `${o.matchCount} next to ${placeLabel}` : `${o.hitCount} chargers`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {route ? null : (
         <>
           <View style={styles.fromRow}>
             <TextInput
@@ -156,6 +194,19 @@ const styles = StyleSheet.create({
   summary: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   summaryTitle: { fontSize: 15, fontWeight: "700", color: COLORS.text },
   summaryText: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  options: { flexDirection: "row", gap: 8 },
+  option: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+  },
+  optionActive: { borderColor: COLORS.route, backgroundColor: "#E8F0FE" },
+  optionTitle: { fontSize: 13, fontWeight: "700", color: COLORS.text },
+  optionText: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
+  optionTextActive: { color: COLORS.route },
   link: { fontSize: 14, fontWeight: "600", color: COLORS.muted },
   error: { fontSize: 13, color: COLORS.at },
 });

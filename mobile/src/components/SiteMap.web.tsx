@@ -32,16 +32,19 @@ function FlyToSelected({ charger }: { charger: Charger | undefined }) {
   return null;
 }
 
-function FitRoute({ line }: { line: LatLng[] | null | undefined }) {
+// Fits all route options when a new set of routes arrives (not when switching between them).
+function FitRoutes({ lines }: { lines: LatLng[][] }) {
   const map = useMap();
+  const key = lines.map((l) => `${l.length}:${l[0]?.lat}`).join("|");
   useEffect(() => {
-    if (line?.length) {
+    const pts = lines.flat();
+    if (pts.length) {
       map.fitBounds(
-        line.map((p) => [p.lat, p.lng] as [number, number]),
+        pts.map((p) => [p.lat, p.lng] as [number, number]),
         { padding: [30, 30] }
       );
     }
-  }, [line]);
+  }, [key]);
   return null;
 }
 
@@ -75,7 +78,9 @@ export default function SiteMap({
   pois,
   selectedId,
   onSelect,
-  routeLine,
+  routeLines = [],
+  activeRoute = 0,
+  onRouteSelect,
   onBoundsChange,
 }: MapProps) {
   const start = data.region.initialView;
@@ -95,10 +100,23 @@ export default function SiteMap({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        {routeLine?.length ? (
+        {routeLines.map((line, i) =>
+          i === activeRoute ? null : (
+            <Polyline
+              key={`alt-${i}-${line.length}`}
+              positions={line.map((p) => [p.lat, p.lng] as [number, number])}
+              pathOptions={{ color: COLORS.routeAlt, weight: 6, opacity: 0.7 }}
+              eventHandlers={{ click: () => onRouteSelect?.(i) }}
+            >
+              <Tooltip sticky>Route {"ABC"[i]} - tap to use</Tooltip>
+            </Polyline>
+          )
+        )}
+        {routeLines[activeRoute]?.length ? (
           <Polyline
-            positions={routeLine.map((p) => [p.lat, p.lng] as [number, number])}
-            pathOptions={{ color: COLORS.route, weight: 5, opacity: 0.85 }}
+            key={`active-${activeRoute}-${routeLines[activeRoute].length}`}
+            positions={routeLines[activeRoute].map((p) => [p.lat, p.lng] as [number, number])}
+            pathOptions={{ color: COLORS.route, weight: 5, opacity: 0.9 }}
           />
         ) : null}
         {zoom >= PLACES_MIN_ZOOM
@@ -136,7 +154,7 @@ export default function SiteMap({
           );
         })}
         <ViewWatcher onZoom={setZoom} onBounds={onBoundsChange} />
-        <FitRoute line={routeLine} />
+        <FitRoutes lines={routeLines} />
         <FlyToSelected charger={selected} />
       </MapContainer>
     </View>
