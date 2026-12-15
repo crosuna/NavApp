@@ -146,3 +146,43 @@ describe("bundled brands", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("live result cache", () => {
+  it("reuses a result for the same or a smaller area, not for a new choice", async () => {
+    const { getPois } = load();
+    const calls = fakeFetch((url) => {
+      if (url.includes("photon")) {
+        return {
+          body: {
+            features: [
+              {
+                geometry: { coordinates: [-117.15, 32.75] },
+                properties: { osm_type: "N", osm_id: 1, osm_key: "shop", osm_value: "x", name: "Sprouts" },
+              },
+              {
+                geometry: { coordinates: [-117.0, 33.05] },
+                properties: { osm_type: "N", osm_id: 2, osm_key: "shop", osm_value: "x", name: "Sprouts" },
+              },
+            ],
+          },
+        };
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    const first = await getPois({ kind: "custom", text: "Sprouts" }, SD);
+    expect(first.pois).toHaveLength(2);
+    expect(calls).toHaveLength(1);
+
+    const again = await getPois({ kind: "custom", text: "sprouts" }, SD);
+    expect(again.pois).toHaveLength(2);
+    const zoomed = await getPois(
+      { kind: "custom", text: "Sprouts" },
+      { kind: "bbox", bbox: { south: 32.7, west: -117.2, north: 32.8, east: -117.1 } }
+    );
+    expect(zoomed.pois.map((p) => p.id)).toEqual(["node-1"]);
+    expect(calls).toHaveLength(1);
+
+    await getPois({ kind: "custom", text: "Panera" }, SD);
+    expect(calls).toHaveLength(2);
+  });
+});

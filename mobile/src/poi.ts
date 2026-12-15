@@ -508,6 +508,62 @@ function friendly(e: unknown): string {
   return "unknown error";
 }
 
+// Live results are kept for a while: picking the same place again, zooming in, or redoing
+// the same route reuses them instead of asking the free servers again.
+const CACHE_MS = 30 * 60 * 1000;
+const CACHE_MAX = 24;
+type CacheEntry = { key: string; area: SearchArea; result: PoiResult; at: number };
+const cache: CacheEntry[] = [];
+
+function choiceKey(c: PoiChoice): string {
+  return c.kind === "preset" ? `p:${c.preset.id}` : `c:${normalize(c.text)}`;
+}
+
+function sameLines(a: LatLng[][], b: LatLng[][]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((l, i) => {
+    const m = b[i];
+    const end = (x: LatLng[]) => x[x.length - 1];
+    return (
+      l.length === m.length &&
+      l[0]?.lat === m[0]?.lat && l[0]?.lng === m[0]?.lng &&
+      end(l)?.lat === end(m)?.lat && end(l)?.lng === end(m)?.lng
+    );
+  });
+}
+
+// True if a search of `outer` found everything a search of `inner` would.
+function areaCovers(outer: SearchArea, inner: SearchArea): boolean {
+  if (outer.kind === "bbox" && inner.kind === "bbox") return covers(outer.bbox, inner.bbox);
+  if (outer.kind === "route" && inner.kind === "route") {
+    return outer.radiusM >= inner.radiusM && sameLines(outer.lines, inner.lines);
+  }
+  return false;
+}
+
+function fromCache(choice: PoiChoice, area: SearchArea): PoiResult | null {
+  const key = choiceKey(choice);
+  const now = Date.now();
+  for (let i = cache.length - 1; i >= 0; i--) {
+    const e = cache[i];
+    if (now - e.at > CACHE_MS) {
+      cache.splice(i, 1);
+      continue;
+    }
+    // A capped (partial) answer for a bigger area may miss places in this one; only reuse
+    // complete answers, or a partial one for exactly the same area.
+    if (e.key === key && areaCovers(e.area, area) && (!e.result.partial || areaCovers(area, e.area))) {
+      return { ...e.result, pois: e.result.pois.filter((p) => inArea(p, area)) };
+    }
+  }
+  return null;
+}
+
+function toCache(choice: PoiChoice, area: SearchArea, result: PoiResult) {
+  cache.push({ key: choiceKey(choice), area, result, at: Date.now() });
+  if (cache.length > CACHE_MAX) cache.shift();
+}
+
 export async function getPois(choice: PoiChoice, area: SearchArea): Promise<PoiResult> {
   if (choice.kind === "preset" && choice.preset.bundled) {
     return {
@@ -516,7 +572,14 @@ export async function getPois(choice: PoiChoice, area: SearchArea): Promise<PoiR
       source: "bundled",
     };
   }
+  const cached = fromCache(choice, area);
+  if (cached) return cached;
+  const result = await liveLookup(choice, area);
+  toCache(choice, area, result);
+  return result;
+}
 
+async function liveLookup(choice: PoiChoice, area: SearchArea): Promise<PoiResult> {
   const overpass: Attempt = {
     name: "overpass",
     run: async (d) => ({ pois: await overpassPois(choice, area, d), partial: false, source: "Overpass" }),
