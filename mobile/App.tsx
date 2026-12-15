@@ -114,6 +114,8 @@ function AppBody() {
   const [routeBusy, setRouteBusy] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [corridorMi, setCorridorMi] = useState<CorridorMiles>(2);
+  // On a phone the full header can take half the screen; collapsed, it is one summary line.
+  const [collapsed, setCollapsed] = useState(false);
 
   const placeLabel = choice ? choiceLabel(choice) : null;
 
@@ -230,6 +232,7 @@ function AppBody() {
       const b = await resolvePlace(to);
       setRoute(await getRoute(a, b));
       setSelectedId(null);
+      setCollapsed(true);
     } catch (e) {
       setRouteError(e instanceof Error ? e.message : "Could not plan the route");
     } finally {
@@ -244,10 +247,29 @@ function AppBody() {
     setSelectedId(null);
   };
 
+  const networkCount = (n: NetworkFilter) => filterNetwork(data.chargers, n).length.toLocaleString();
+
+  const summary = [
+    placeLabel ? `Next to ${placeLabel}` : "Any place",
+    route ? `${route.from.label} to ${route.to.label}, ${corridorMi} mi` : null,
+    query ? `"${query}"` : null,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
+
   // ---------- Status line for the place search ----------
 
   const statusLine = (() => {
-    if (!choice) return null;
+    if (!choice) {
+      return (
+        <View style={styles.statusRow}>
+          <Text style={styles.statusText}>
+            {data.region.name}: {networkCount(network)}{" "}
+            {network === "tesla" ? "Tesla Superchargers" : "fast charging sites"}
+          </Text>
+        </View>
+      );
+    }
     if (place.status === "loading") {
       return (
         <View style={styles.statusRow}>
@@ -298,16 +320,11 @@ function AppBody() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <StatusBar style="dark" />
       <View style={styles.header}>
-        <Text style={styles.title}>Chargers next to places</Text>
-        <Text style={styles.subtitle}>
-          {data.region.name}: {filterNetwork(data.chargers, network).length}{" "}
-          {network === "tesla" ? "Tesla Superchargers" : "fast charging sites"}
-        </Text>
         <View style={styles.controls}>
           <Segmented
             options={[
-              { value: "tesla", label: "Tesla" },
-              { value: "all", label: "All fast" },
+              { value: "tesla", label: `Tesla ${networkCount("tesla")}` },
+              { value: "all", label: `All fast ${networkCount("all")}` },
             ]}
             value={network}
             onChange={(n) => {
@@ -315,6 +332,7 @@ function AppBody() {
               setSelectedId(null);
             }}
           />
+          <View style={{ flex: 1 }} />
           <Segmented
             options={[
               { value: "map", label: "Map" },
@@ -325,60 +343,77 @@ function AppBody() {
           />
         </View>
 
-        <PlacePicker
-          choice={choice}
-          onChange={(c) => {
-            setChoice(c);
-            setOnlyMatched(true);
-            setSelectedId(null);
-          }}
-        />
-        {statusLine}
-
-        <View style={styles.searchRow}>
-          <TextInput
-            value={query}
-            onChangeText={(q) => {
-              setQuery(q);
-              setSelectedId(null);
-            }}
-            placeholder="Filter chargers: name, network, city, zip"
-            placeholderTextColor={COLORS.muted}
-            style={styles.search}
-            autoCorrect={false}
-            clearButtonMode="while-editing"
-          />
-          {query ? (
-            <Pressable onPress={() => setQuery("")} hitSlop={8}>
-              <Text style={styles.clear}>Clear</Text>
+        {collapsed ? (
+          <Pressable onPress={() => setCollapsed(false)} style={styles.summaryRow} hitSlop={4}>
+            <Text style={styles.summaryText} numberOfLines={1}>
+              {summary}
+            </Text>
+            <Text style={styles.link}>Edit</Text>
+          </Pressable>
+        ) : (
+          <>
+            <PlacePicker
+              choice={choice}
+              onChange={(c) => {
+                setChoice(c);
+                setOnlyMatched(true);
+                setSelectedId(null);
+              }}
+            />
+            <View style={styles.searchRow}>
+              <TextInput
+                value={query}
+                onChangeText={(q) => {
+                  setQuery(q);
+                  setSelectedId(null);
+                }}
+                placeholder="Filter chargers: name, network, city, zip"
+                placeholderTextColor={COLORS.muted}
+                style={styles.search}
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+              />
+              {query ? (
+                <Pressable onPress={() => setQuery("")} hitSlop={8}>
+                  <Text style={styles.clear}>Clear</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => (routeOpen ? closeRoute() : setRouteOpen(true))}
+                style={[styles.routeBtn, routeOpen && styles.routeBtnActive]}
+              >
+                <Text style={[styles.routeBtnText, routeOpen && styles.routeBtnTextActive]}>
+                  Route
+                </Text>
+              </Pressable>
+            </View>
+            {routeOpen ? (
+              <RoutePanel
+                route={route}
+                busy={routeBusy}
+                error={routeError}
+                corridorMi={corridorMi}
+                onCorridorChange={setCorridorMi}
+                hitCount={hits?.length ?? 0}
+                matchCount={hits ? hits.filter((h) => matches.has(h.charger.id)).length : 0}
+                placeLabel={place.status === "done" ? placeLabel : null}
+                onPlan={planRoute}
+                onClear={() => {
+                  setRoute(null);
+                  setSelectedId(null);
+                }}
+              />
+            ) : null}
+          </>
+        )}
+        <View style={styles.statusWrap}>
+          <View style={{ flex: 1 }}>{statusLine}</View>
+          {!collapsed ? (
+            <Pressable onPress={() => setCollapsed(true)} hitSlop={8}>
+              <Text style={[styles.link, styles.hideLink]}>Hide</Text>
             </Pressable>
           ) : null}
-          <Pressable
-            onPress={() => (routeOpen ? closeRoute() : setRouteOpen(true))}
-            style={[styles.routeBtn, routeOpen && styles.routeBtnActive]}
-          >
-            <Text style={[styles.routeBtnText, routeOpen && styles.routeBtnTextActive]}>
-              Route
-            </Text>
-          </Pressable>
         </View>
-        {routeOpen ? (
-          <RoutePanel
-            route={route}
-            busy={routeBusy}
-            error={routeError}
-            corridorMi={corridorMi}
-            onCorridorChange={setCorridorMi}
-            hitCount={hits?.length ?? 0}
-            matchCount={hits ? hits.filter((h) => matches.has(h.charger.id)).length : 0}
-            placeLabel={place.status === "done" ? placeLabel : null}
-            onPlan={planRoute}
-            onClear={() => {
-              setRoute(null);
-              setSelectedId(null);
-            }}
-          />
-        ) : null}
       </View>
 
       <View style={styles.main}>
@@ -463,23 +498,34 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 8,
     gap: 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: COLORS.border,
   },
-  title: { fontSize: 20, fontWeight: "700", color: COLORS.text },
-  subtitle: { fontSize: 13, color: COLORS.muted },
-  controls: { flexDirection: "row", justifyContent: "space-between", marginTop: 10, gap: 12 },
+  controls: { flexDirection: "row", alignItems: "center", gap: 8 },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 8,
+    backgroundColor: COLORS.bg,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  summaryText: { flex: 1, fontSize: 14, fontWeight: "600", color: COLORS.text },
+  statusWrap: { flexDirection: "row", alignItems: "center", gap: 16 },
+  hideLink: { color: COLORS.muted, marginTop: 12 },
   segmented: {
     flexDirection: "row",
     backgroundColor: COLORS.bg,
     borderRadius: 8,
     padding: 2,
   },
-  segment: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 6 },
+  segment: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6 },
   segmentActive: { backgroundColor: COLORS.text },
-  segmentText: { fontSize: 14, fontWeight: "600", color: COLORS.muted },
+  segmentText: { fontSize: 13, fontWeight: "600", color: COLORS.muted },
   segmentTextActive: { color: "#FFFFFF" },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   statusText: { fontSize: 13, color: COLORS.muted, marginTop: 6 },

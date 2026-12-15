@@ -9,6 +9,20 @@ import { MapProps, markerColor } from "./mapTypes";
 
 // Hide place dots and draw no more than this many chargers when zoomed far out.
 const PLACES_MAX_LAT_DELTA = 1.2;
+const MAX_CHARGER_MARKERS = 400;
+
+// Native markers are expensive: a statewide view can hold ~2,500 chargers. Keep the selected
+// and place-matched ones, then an even sample of the rest; zooming in shows them all.
+function capMarkers<T extends { id: string }>(list: T[], keep: (c: T) => boolean): T[] {
+  if (list.length <= MAX_CHARGER_MARKERS) return list;
+  const kept = list.filter(keep);
+  const rest = list.filter((c) => !keep(c));
+  const room = Math.max(0, MAX_CHARGER_MARKERS - kept.length);
+  if (!room) return kept;
+  const step = rest.length / room;
+  for (let i = 0; i < room; i++) kept.push(rest[Math.floor(i * step)]);
+  return kept;
+}
 
 function inRegion(p: { lat: number; lng: number }, r: Region, margin = 0.5): boolean {
   return (
@@ -70,8 +84,12 @@ export default function SiteMap({
   }, [routeLine]);
 
   const visibleChargers = useMemo(
-    () => chargers.filter((c) => c.id === selectedId || inRegion(c, region)),
-    [chargers, region, selectedId]
+    () =>
+      capMarkers(
+        chargers.filter((c) => c.id === selectedId || inRegion(c, region)),
+        (c) => c.id === selectedId || matches.has(c.id)
+      ),
+    [chargers, region, selectedId, matches]
   );
   const visiblePois = useMemo(
     () => (region.latitudeDelta > PLACES_MAX_LAT_DELTA ? [] : pois.filter((p) => inRegion(p, region))),
