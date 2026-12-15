@@ -10,19 +10,21 @@ import {
   View,
 } from "react-native";
 import {
+  Charger,
   COLORS,
+  connectorLabel,
   facilityLabel,
   formatDistance,
-  matchColor,
-  matchLabel,
   openDirections,
-  Site,
-  statusLabel,
 } from "../data";
 import { NoteKind, useSiteNotes } from "../notes";
+import { ChargerMatch } from "../poi";
+import { markerColor } from "./mapTypes";
 
 type Props = {
-  site: Site;
+  site: Charger;
+  match: ChargerMatch | undefined;
+  placeLabel: string | null; // the kind of place being searched for, if any
   onClose: () => void;
 };
 
@@ -35,15 +37,15 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function targetText(site: Site): string {
-  const t = site.nearestTarget;
-  if (!t) return "None found";
-  const name = t.branch ? `Target ${t.branch}` : "Target";
-  const dist = formatDistance(t.distanceM ?? 0);
-  const where = t.measuredTo === "building" ? "from the store" : "away";
-  if (site.targetMatch === "none") return `Closest is ${dist} ${where}`;
-  if ((t.distanceM ?? 0) === 0) return `${name}, same building`;
-  return `${name}, ${dist} ${where}`;
+function placeText(m: ChargerMatch): string {
+  if (m.distanceM === 0) return `${m.poi.name}, same building`;
+  const where = m.measuredTo === "building" ? "from the building" : "away";
+  return `${m.poi.name}, ${formatDistance(m.distanceM)} ${where}`;
+}
+
+function badgeText(m: ChargerMatch | undefined, placeLabel: string | null): string {
+  if (m) return m.match === "at" ? `At ${placeLabel ?? m.poi.name}` : `Near ${placeLabel ?? m.poi.name}`;
+  return placeLabel ? `No ${placeLabel} nearby` : "Fast charger";
 }
 
 function NotesSection({ siteId }: { siteId: string }) {
@@ -114,7 +116,7 @@ function NotesSection({ siteId }: { siteId: string }) {
   );
 }
 
-export default function SiteDetail({ site, onClose }: Props) {
+export default function SiteDetail({ site, match, placeLabel, onClose }: Props) {
   const { latestCode } = useSiteNotes(site.id);
 
   return (
@@ -138,8 +140,8 @@ export default function SiteDetail({ site, onClose }: Props) {
           </Pressable>
         </View>
 
-        <View style={[styles.badge, { backgroundColor: matchColor(site.targetMatch) }]}>
-          <Text style={styles.badgeText}>{matchLabel(site.targetMatch)}</Text>
+        <View style={[styles.badge, { backgroundColor: markerColor(match) }]}>
+          <Text style={styles.badgeText}>{badgeText(match, placeLabel)}</Text>
         </View>
 
         <ScrollView
@@ -147,11 +149,12 @@ export default function SiteDetail({ site, onClose }: Props) {
           contentContainerStyle={{ paddingRight: Platform.OS === "web" ? 12 : 0 }}
           keyboardShouldPersistTaps="handled"
         >
-          <Row label="Stalls" value={String(site.stalls)} />
+          <Row label="Network" value={site.network} />
+          <Row label="Fast stalls" value={String(site.stalls)} />
+          <Row label="Connectors" value={connectorLabel(site.connectors)} />
           <Row label="Live free / broken" value="Not available yet" />
           <Row label="Facility" value={facilityLabel(site.facilityType)} />
-          <Row label="Status" value={statusLabel(site.status)} />
-          <Row label="Target" value={targetText(site)} />
+          {match ? <Row label="Next to" value={placeText(match)} /> : null}
           <Row label="Access code" value={latestCode ? latestCode.text : "None saved"} />
           {site.hours ? <Row label="Hours" value={site.hours} /> : null}
           {site.pricing ? <Row label="Pricing" value={site.pricing} /> : null}
@@ -160,7 +163,7 @@ export default function SiteDetail({ site, onClose }: Props) {
 
         <Pressable
           style={styles.button}
-          onPress={() => openDirections(site.lat, site.lng, site.fullName)}
+          onPress={() => openDirections(site.lat, site.lng, `${site.name}, ${site.city}`)}
         >
           <Text style={styles.buttonText}>Directions</Text>
         </Pressable>

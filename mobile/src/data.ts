@@ -1,117 +1,90 @@
 import { Linking, Platform } from "react-native";
-import raw from "../data/sites.json";
+import raw from "../data/chargers.json";
 
-export type TargetMatch = "at" | "near" | "none";
-
-export type TargetStore = {
+export type Charger = {
   id: string;
   name: string;
-  branch: string | null;
-  address: string | null;
-  city?: string | null;
-  lat: number;
-  lng: number;
-  distanceM?: number;
-  measuredTo?: "building" | "point";
-};
-
-export type Site = {
-  id: string;
-  name: string;
-  fullName: string;
+  network: string;
+  tesla: boolean;
   address: string;
   city: string;
   zip: string;
   lat: number;
   lng: number;
   stalls: number;
-  facilityType: string | null;
-  status: string;
-  hours: string | null;
-  pricing: string | null;
-  connectors: string[];
-  openDate: string | null;
-  lastConfirmed: string | null;
-  targetMatch: TargetMatch;
-  nearestTarget: TargetStore | null;
+  facilityType?: string;
+  hours?: string;
+  pricing?: string;
+  connectors?: string[];
 };
 
-export type SiteData = {
+export type Bbox = { south: number; west: number; north: number; east: number };
+
+export type ChargerData = {
   generatedAt: string;
   region: {
     name: string;
     state: string;
-    iso: string;
-    bbox: { south: number; west: number; north: number; east: number };
+    bbox: Bbox;
     initialView: { name: string; lat: number; lng: number; latDelta: number };
   };
-  thresholds: Record<"outline" | "point", { at: number; near: number }>;
-  sources: { sites: string; targets: string };
-  sites: Site[];
-  targets: TargetStore[];
+  source: string;
+  chargers: Charger[];
 };
 
-export const data = raw as SiteData;
+export const data = raw as ChargerData;
 
-export type Filter = "all" | "target";
+export type NetworkFilter = "tesla" | "all";
 
-export function filterSites(sites: Site[], filter: Filter): Site[] {
-  if (filter === "target") return sites.filter((s) => s.targetMatch !== "none");
-  return sites;
+export function filterNetwork(chargers: Charger[], f: NetworkFilter): Charger[] {
+  return f === "tesla" ? chargers.filter((c) => c.tesla) : chargers;
 }
 
-// Case-insensitive match on name, city, address and zip; every word must match.
-export function searchSites(sites: Site[], query: string): Site[] {
+// Case-insensitive match on name, network, city, address and zip; every word must match.
+export function searchChargers(chargers: Charger[], query: string): Charger[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return sites;
-  return sites.filter((s) => {
-    const hay = `${s.name} ${s.city} ${s.address} ${s.zip} ${s.fullName}`.toLowerCase();
+  if (!words.length) return chargers;
+  return chargers.filter((c) => {
+    const hay = `${c.name} ${c.network} ${c.city} ${c.address} ${c.zip}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }
 
-// At-Target sites first, then near, then the rest; alphabetical within each group.
-export function sortSites(sites: Site[]): Site[] {
-  const rank: Record<TargetMatch, number> = { at: 0, near: 1, none: 2 };
-  return [...sites].sort(
-    (a, b) => rank[a.targetMatch] - rank[b.targetMatch] || a.name.localeCompare(b.name)
-  );
+export function inBbox(p: { lat: number; lng: number }, b: Bbox): boolean {
+  return p.lat >= b.south && p.lat <= b.north && p.lng >= b.west && p.lng <= b.east;
 }
 
 export const COLORS = {
-  at: "#CC0000",
+  at: "#0A8F5A",
   near: "#E07B00",
   none: "#3E4A59",
-  target: "#CC0000",
+  place: "#7B3FE4",
+  route: "#1A73E8",
   bg: "#F4F5F7",
   card: "#FFFFFF",
   text: "#171A1F",
   muted: "#5F6B7A",
   border: "#DDE1E6",
+  error: "#C62828",
 };
 
-export function matchColor(m: TargetMatch): string {
-  return COLORS[m];
-}
-
-export function matchLabel(m: TargetMatch): string {
-  if (m === "at") return "At Target";
-  if (m === "near") return "Near Target";
-  return "No Target nearby";
-}
-
 // "SHOPPING_CENTER" -> "Shopping center"
-export function facilityLabel(f: string | null): string {
+export function facilityLabel(f?: string | null): string {
   if (!f) return "Not listed";
   const s = f.toLowerCase().replace(/_/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function statusLabel(code: string): string {
-  if (code === "E") return "Open";
-  if (code === "T") return "Temporarily unavailable";
-  if (code === "P") return "Planned";
-  return code;
+const CONNECTOR_NAMES: Record<string, string> = {
+  TESLA: "NACS (Tesla)",
+  J1772COMBO: "CCS",
+  CHADEMO: "CHAdeMO",
+  J1772: "J1772",
+};
+
+export function connectorLabel(list?: string[]): string {
+  if (!list?.length) return "Not listed";
+  return list.map((c) => CONNECTOR_NAMES[c] ?? c).join(", ");
 }
 
 export function formatDistance(m: number): string {

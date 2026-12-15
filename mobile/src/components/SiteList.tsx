@@ -1,33 +1,38 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { COLORS, facilityLabel, formatDistance, matchColor, matchLabel, Site } from "../data";
+import { Charger, COLORS, facilityLabel, formatDistance } from "../data";
 import { useNotes } from "../notes";
+import { ChargerMatch } from "../poi";
 import { CorridorHit, formatMiles } from "../route";
+import { markerColor } from "./mapTypes";
 
 type Props = {
-  sites: Site[];
+  chargers: Charger[];
+  matches: Map<string, ChargerMatch>;
   selectedId: string | null;
-  onSelect: (site: Site) => void;
+  onSelect: (c: Charger) => void;
   routeHits?: Map<string, CorridorHit> | null;
 };
 
-export default function SiteList({ sites, selectedId, onSelect, routeHits }: Props) {
+export default function SiteList({ chargers, matches, selectedId, onSelect, routeHits }: Props) {
   const { notes } = useNotes();
   const withCode = new Set(notes.filter((n) => n.kind === "code").map((n) => n.siteId));
 
   return (
     <FlatList
-      data={sites}
-      keyExtractor={(s) => s.id}
+      data={chargers}
+      keyExtractor={(c) => c.id}
       contentContainerStyle={styles.content}
+      initialNumToRender={20}
       ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
-      renderItem={({ item: s }) => {
-        const hit = routeHits?.get(s.id);
+      renderItem={({ item: c }) => {
+        const hit = routeHits?.get(c.id);
+        const m = matches.get(c.id);
         return (
           <Pressable
-            onPress={() => onSelect(s)}
-            style={[styles.row, s.id === selectedId && styles.rowSelected]}
+            onPress={() => onSelect(c)}
+            style={[styles.row, c.id === selectedId && styles.rowSelected]}
           >
-            <View style={[styles.bar, { backgroundColor: matchColor(s.targetMatch) }]} />
+            <View style={[styles.bar, { backgroundColor: markerColor(m) }]} />
             <View style={styles.body}>
               {hit ? (
                 <Text style={styles.route}>
@@ -36,20 +41,24 @@ export default function SiteList({ sites, selectedId, onSelect, routeHits }: Pro
               ) : null}
               <View style={styles.titleRow}>
                 <Text style={styles.name} numberOfLines={1}>
-                  {s.name}
+                  {c.name}
                 </Text>
-                <Text style={styles.stalls}>{s.stalls} stalls</Text>
+                <Text style={styles.stalls}>{c.stalls} stalls</Text>
               </View>
               <Text style={styles.sub} numberOfLines={1}>
-                {s.city} - {facilityLabel(s.facilityType)}
+                {c.network} - {c.city}
+                {c.facilityType ? ` - ${facilityLabel(c.facilityType)}` : ""}
               </Text>
-              <Text style={[styles.match, { color: matchColor(s.targetMatch) }]}>
-                {matchLabel(s.targetMatch)}
-                {s.targetMatch !== "none" && s.nearestTarget
-                  ? ` (${formatDistance(s.nearestTarget.distanceM ?? 0)})`
-                  : ""}
-                {withCode.has(s.id) ? <Text style={styles.code}>{"  -  Code saved"}</Text> : null}
-              </Text>
+              {m || withCode.has(c.id) ? (
+                <Text style={[styles.match, { color: markerColor(m) }]} numberOfLines={1}>
+                  {m
+                    ? `${m.match === "at" ? "At" : "Near"} ${m.poi.name} (${formatDistance(m.distanceM)})`
+                    : ""}
+                  {withCode.has(c.id) ? (
+                    <Text style={styles.code}>{m ? "  -  Code saved" : "Code saved"}</Text>
+                  ) : null}
+                </Text>
+              ) : null}
             </View>
           </Pressable>
         );
@@ -71,7 +80,7 @@ const styles = StyleSheet.create({
   rowSelected: { borderColor: COLORS.text, borderWidth: 2 },
   bar: { width: 5 },
   body: { flex: 1, padding: 12, gap: 2 },
-  route: { fontSize: 12, fontWeight: "700", color: "#1A73E8" },
+  route: { fontSize: 12, fontWeight: "700", color: COLORS.route },
   titleRow: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   name: { flex: 1, fontSize: 16, fontWeight: "600", color: COLORS.text },
   stalls: { fontSize: 14, fontWeight: "600", color: COLORS.text },

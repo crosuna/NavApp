@@ -1,0 +1,17 @@
+[
+  { "id": "target", "label": "Target", "bundled": true, "outlines": true, "selectors": ["[\"brand\"=\"Target\"][\"shop\"]", "[\"brand:wikidata\"=\"Q1046951\"]", "[\"name\"~\"^Target( |$)\"][\"shop\"]"] },
+  { "id": "costco", "label": "Costco", "bundled": true, "outlines": true, "selectors": ["[\"brand\"=\"Costco\"][\"shop\"]", "[\"brand:wikidata\"=\"Q715583\"]", "[\"name\"~\"^Costco\",i][\"shop\"]"] },
+  { "id": "walmart", "label": "Walmart", "bundled": true, "outlines": true, "selectors": ["[\"brand\"=\"Walmart\"][\"shop\"]", "[\"brand:wikidata\"=\"Q483551\"]", "[\"name\"~\"^Walmart\",i][\"shop\"]"] },
+  { "id": "homedepot", "label": "Home Depot", "bundled": true, "outlines": true, "selectors": ["[\"brand\"=\"The Home Depot\"]", "[\"brand:wikidata\"=\"Q864407\"]", "[\"name\"~\"^(The )?Home Depot\",i][\"shop\"]"] },
+  { "id": "traderjoes", "label": "Trader Joe's", "bundled": true, "outlines": false, "selectors": ["[\"brand\"=\"Trader Joe's\"]", "[\"brand:wikidata\"=\"Q688825\"]", "[\"name\"~\"^Trader Joe\",i][\"shop\"]"] },
+  { "id": "wholefoods", "label": "Whole Foods", "bundled": true, "outlines": false, "selectors": ["[\"brand\"=\"Whole Foods Market\"]", "[\"brand:wikidata\"=\"Q1809448\"]", "[\"name\"~\"^Whole Foods\",i][\"shop\"]"] },
+  { "id": "starbucks", "label": "Starbucks", "bundled": true, "outlines": false, "selectors": ["[\"brand\"=\"Starbucks\"]", "[\"brand:wikidata\"=\"Q37158\"]", "[\"name\"~\"^Starbucks\",i][\"amenity\"=\"cafe\"]"] },
+  { "id": "innout", "label": "In-N-Out", "bundled": true, "outlines": false, "selectors": ["[\"brand\"=\"In-N-Out Burger\"]", "[\"brand:wikidata\"=\"Q1205312\"]", "[\"name\"~\"^In-N-Out\",i][\"amenity\"=\"fast_food\"]"] },
+  { "id": "chickfila", "label": "Chick-fil-A", "bundled": true, "outlines": false, "selectors": ["[\"brand\"=\"Chick-fil-A\"]", "[\"brand:wikidata\"=\"Q491516\"]", "[\"name\"~\"^Chick-fil-A\",i][\"amenity\"=\"fast_food\"]"] },
+  { "id": "grocery", "label": "Grocery", "bundled": false, "outlines": true, "selectors": ["[\"shop\"=\"supermarket\"]"] },
+  { "id": "coffee", "label": "Coffee", "bundled": false, "outlines": false, "selectors": ["[\"amenity\"=\"cafe\"]"] },
+  { "id": "restaurant", "label": "Restaurant", "bundled": false, "outlines": false, "selectors": ["[\"amenity\"=\"restaurant\"]"] },
+  { "id": "fastfood", "label": "Fast food", "bundled": false, "outlines": false, "selectors": ["[\"amenity\"=\"fast_food\"]"] },
+  { "id": "mall", "label": "Mall", "bundled": false, "outlines": true, "selectors": ["[\"shop\"=\"mall\"]"] },
+  { "id": "gym", "label": "Gym", "bundled": false, "outlines": true, "selectors": ["[\"leisure\"=\"fitness_centre\"]"] }
+]

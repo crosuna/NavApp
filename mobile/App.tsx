@@ -1,16 +1,43 @@
 import { StatusBar } from "expo-status-bar";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import PlacePicker from "./src/components/PlacePicker";
+import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
 import SiteDetail from "./src/components/SiteDetail";
 import SiteList from "./src/components/SiteList";
 import SiteMap from "./src/components/SiteMap";
-import { COLORS, data, Filter, filterSites, searchSites, Site, sortSites } from "./src/data";
+import {
+  Bbox,
+  Charger,
+  COLORS,
+  data,
+  filterNetwork,
+  NetworkFilter,
+  searchChargers,
+} from "./src/data";
 import { NotesProvider } from "./src/notes";
-import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
+import {
+  choiceIsLive,
+  choiceLabel,
+  getPois,
+  matchChargers,
+  MAX_LIVE_LAT_SPAN,
+  Poi,
+  PoiChoice,
+  SearchArea,
+  THRESHOLDS,
+} from "./src/poi";
 import { corridor, getRoute, resolvePlace, RouteResult } from "./src/route";
 
 type Screen = "map" | "list";
+
+type PlaceState =
+  | { status: "idle" }
+  | { status: "zoom" }
+  | { status: "loading" }
+  | { status: "error"; error: string }
+  | { status: "done"; pois: Poi[]; searched: Bbox | null };
 
 function Segmented<T extends string>({
   options,
@@ -38,20 +65,49 @@ function Segmented<T extends string>({
   );
 }
 
-function LegendDot({ color, label }: { color: string; label: string }) {
+function LegendDot({ color, label, square }: { color: string; label: string; square?: boolean }) {
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <View
+        style={[
+          styles.legendDot,
+          square
+            ? { backgroundColor: "#FFFFFF", borderColor: color, borderRadius: 3, borderWidth: 3 }
+            : { backgroundColor: color },
+        ]}
+      />
       <Text style={styles.legendText}>{label}</Text>
     </View>
   );
 }
 
+function contains(outer: Bbox, inner: Bbox): boolean {
+  return (
+    inner.south >= outer.south &&
+    inner.north <= outer.north &&
+    inner.west >= outer.west &&
+    inner.east <= outer.east
+  );
+}
+
+function distanceSq(c: { lat: number; lng: number }, b: Bbox): number {
+  const lat = (b.south + b.north) / 2;
+  const lng = (b.west + b.east) / 2;
+  const k = Math.cos((lat * Math.PI) / 180);
+  return (c.lat - lat) ** 2 + ((c.lng - lng) * k) ** 2;
+}
+
 function AppBody() {
   const [screen, setScreen] = useState<Screen>("map");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [network, setNetwork] = useState<NetworkFilter>("tesla");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [bounds, setBounds] = useState<Bbox | null>(null);
+
+  const [choice, setChoice] = useState<PoiChoice | null>(null);
+  const [onlyMatched, setOnlyMatched] = useState(true);
+  const [place, setPlace] = useState<PlaceState>({ status: "idle" });
+  const lookupId = useRef(0);
 
   const [routeOpen, setRouteOpen] = useState(false);
   const [route, setRoute] = useState<RouteResult | null>(null);
@@ -59,18 +115,112 @@ function AppBody() {
   const [routeError, setRouteError] = useState<string | null>(null);
   const [corridorMi, setCorridorMi] = useState<CorridorMiles>(2);
 
-  const base = useMemo(() => searchSites(filterSites(data.sites, filter), query), [filter, query]);
+  const placeLabel = choice ? choiceLabel(choice) : null;
+
+  // ---------- Place lookup ----------
+
+  const runLookup = async (c: PoiChoice, area: SearchArea, searched: Bbox | null) => {
+    const id = ++lookupId.current;
+    setPlace({ status: "loading" });
+    try {
+      const pois = await getPois(c, area);
+      if (id === lookupId.current) setPlace({ status: "done", pois, searched });
+    } catch (e) {
+      if (id === lookupId.current) {
+        setPlace({ status: "error", error: e instanceof Error ? e.message : "Place lookup failed" });
+      }
+    }
+  };
+
+  const lookupHere = (c: PoiChoice | null = choice) => {
+    if (!c) return;
+    if (route) {
+      // Along the route: the corridor plus the "near" distance, so edge chargers still match.
+      const radiusM = corridorMi * 1609.344 + THRESHOLDS.point.near;
+      runLookup(c, { kind: "route", line: route.line, radiusM }, null);
+    } else if (!choiceIsLive(c)) {
+      runLookup(c, { kind: "bbox", bbox: data.region.bbox }, data.region.bbox);
+    } else if (bounds && bounds.north - bounds.south <= MAX_LIVE_LAT_SPAN) {
+      runLookup(c, { kind: "bbox", bbox: bounds }, bounds);
+    } else {
+      lookupId.current++;
+      setPlace({ status: "zoom" });
+    }
+  };
+
+  // New place choice or new route: look up again.
+  useEffect(() => {
+    if (!choice) {
+      lookupId.current++;
+      setPlace({ status: "idle" });
+      return;
+    }
+    lookupHere(choice);
+  }, [choice, route, corridorMi]);
+
+  // A live search that was waiting for the user to zoom in runs once they have.
+  useEffect(() => {
+    if (place.status === "zoom" && bounds && bounds.north - bounds.south <= MAX_LIVE_LAT_SPAN) {
+      lookupHere();
+    }
+  }, [bounds]);
+
+  const pois = place.status === "done" ? place.pois : [];
+  const canSearchHere =
+    !!choice &&
+    !route &&
+    choiceIsLive(choice) &&
+    place.status === "done" &&
+    !!place.searched &&
+    !!bounds &&
+    !contains(place.searched, bounds);
+
+  // ---------- Chargers shown ----------
+
+  const base = useMemo(
+    () => searchChargers(filterNetwork(data.chargers, network), query),
+    [network, query]
+  );
   const hits = useMemo(
     () => (route ? corridor(base, route.line, corridorMi * 1609.344) : null),
     [base, route, corridorMi]
   );
-  const sites = useMemo(() => (hits ? hits.map((h) => h.site) : sortSites(base)), [base, hits]);
-  const hitMap = useMemo(() => (hits ? new Map(hits.map((h) => [h.site.id, h])) : null), [hits]);
+  const inScope = useMemo(() => (hits ? hits.map((h) => h.charger) : base), [base, hits]);
+  const matches = useMemo(() => matchChargers(inScope, pois), [inScope, pois]);
+  const hitMap = useMemo(() => (hits ? new Map(hits.map((h) => [h.charger.id, h])) : null), [hits]);
 
-  const selected = sites.find((s) => s.id === selectedId) ?? null;
-  const targetCount = data.sites.filter((s) => s.targetMatch !== "none").length;
+  const filtering = !!choice && onlyMatched && place.status === "done";
+  const shown = useMemo(
+    () => (filtering ? inScope.filter((c) => matches.has(c.id)) : inScope),
+    [inScope, matches, filtering]
+  );
 
-  const select = (s: Site) => setSelectedId(s.id);
+  // List order: route order on a route; otherwise matched first, then nearest to the map center.
+  const listed = useMemo(() => {
+    if (hits || screen !== "list") return shown;
+    const rank = (c: Charger) => {
+      const m = matches.get(c.id);
+      return m?.match === "at" ? 0 : m?.match === "near" ? 1 : 2;
+    };
+    return [...shown].sort(
+      (a, b) =>
+        rank(a) - rank(b) || (bounds ? distanceSq(a, bounds) - distanceSq(b, bounds) : 0)
+    );
+  }, [shown, matches, hits, screen, bounds]);
+
+  // With "only these", draw only the places that have a charger next to them; busy
+  // categories like coffee would otherwise bury the chargers.
+  const poisShown = useMemo(() => {
+    if (!filtering) return pois;
+    const used = new Set<string>();
+    for (const m of matches.values()) used.add(m.poi.id);
+    return pois.filter((p) => used.has(p.id));
+  }, [pois, matches, filtering]);
+
+  const selected = shown.find((c) => c.id === selectedId) ?? null;
+  const select = (c: Charger) => setSelectedId(c.id);
+
+  // ---------- Route ----------
 
   const planRoute = async (from: string, to: string) => {
     setRouteBusy(true);
@@ -94,23 +244,74 @@ function AppBody() {
     setSelectedId(null);
   };
 
+  // ---------- Status line for the place search ----------
+
+  const statusLine = (() => {
+    if (!choice) return null;
+    if (place.status === "loading") {
+      return (
+        <View style={styles.statusRow}>
+          <ActivityIndicator size="small" color={COLORS.place} />
+          <Text style={styles.statusText}>
+            Looking up {placeLabel}
+            {choiceIsLive(choice) ? " (free map server, can take up to 45 s)" : ""}...
+          </Text>
+        </View>
+      );
+    }
+    if (place.status === "zoom") {
+      return <Text style={styles.statusText}>Zoom in on the map to look up {placeLabel}.</Text>;
+    }
+    if (place.status === "error") {
+      return (
+        <View style={styles.statusRow}>
+          <Text style={[styles.statusText, { color: COLORS.error, flex: 1 }]}>{place.error}</Text>
+          <Pressable onPress={() => lookupHere()} hitSlop={8}>
+            <Text style={styles.link}>Retry</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    if (place.status === "done") {
+      const n = inScope.filter((c) => matches.has(c.id)).length;
+      return (
+        <View style={styles.statusRow}>
+          <Text style={[styles.statusText, { flex: 1 }]} numberOfLines={2}>
+            {n} {n === 1 ? "charger" : "chargers"} next to {placeLabel}
+            {route ? " along the route" : choiceIsLive(choice) ? " in the searched area" : ""}.
+          </Text>
+          {canSearchHere ? (
+            <Pressable onPress={() => lookupHere()} hitSlop={8}>
+              <Text style={styles.link}>Search this area</Text>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={() => setOnlyMatched(!onlyMatched)} hitSlop={8}>
+            <Text style={styles.link}>{onlyMatched ? "Show all" : "Only these"}</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return null;
+  })();
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <StatusBar style="dark" />
       <View style={styles.header}>
-        <Text style={styles.title}>Superchargers - {data.region.name}</Text>
+        <Text style={styles.title}>Chargers next to places</Text>
         <Text style={styles.subtitle}>
-          {data.sites.length} sites, {targetCount} at or near a Target
+          {data.region.name}: {filterNetwork(data.chargers, network).length}{" "}
+          {network === "tesla" ? "Tesla Superchargers" : "fast charging sites"}
         </Text>
         <View style={styles.controls}>
           <Segmented
             options={[
-              { value: "all", label: "All" },
-              { value: "target", label: "Target" },
+              { value: "tesla", label: "Tesla" },
+              { value: "all", label: "All fast" },
             ]}
-            value={filter}
-            onChange={(f) => {
-              setFilter(f);
+            value={network}
+            onChange={(n) => {
+              setNetwork(n);
               setSelectedId(null);
             }}
           />
@@ -123,6 +324,17 @@ function AppBody() {
             onChange={setScreen}
           />
         </View>
+
+        <PlacePicker
+          choice={choice}
+          onChange={(c) => {
+            setChoice(c);
+            setOnlyMatched(true);
+            setSelectedId(null);
+          }}
+        />
+        {statusLine}
+
         <View style={styles.searchRow}>
           <TextInput
             value={query}
@@ -130,7 +342,7 @@ function AppBody() {
               setQuery(q);
               setSelectedId(null);
             }}
-            placeholder="Search name, city, street or zip"
+            placeholder="Filter chargers: name, network, city, zip"
             placeholderTextColor={COLORS.muted}
             style={styles.search}
             autoCorrect={false}
@@ -158,7 +370,8 @@ function AppBody() {
             corridorMi={corridorMi}
             onCorridorChange={setCorridorMi}
             hitCount={hits?.length ?? 0}
-            targetHitCount={hits?.filter((h) => h.site.targetMatch !== "none").length ?? 0}
+            matchCount={hits ? hits.filter((h) => matches.has(h.charger.id)).length : 0}
+            placeLabel={place.status === "done" ? placeLabel : null}
             onPlan={planRoute}
             onClear={() => {
               setRoute(null);
@@ -171,29 +384,35 @@ function AppBody() {
       <View style={styles.main}>
         {screen === "map" ? (
           <SiteMap
-            sites={sites}
+            chargers={shown}
+            matches={matches}
+            pois={poisShown}
             selectedId={selectedId}
             onSelect={select}
             routeLine={route?.line ?? null}
+            onBoundsChange={setBounds}
           />
         ) : (
           <SiteList
-            sites={sites}
+            chargers={listed}
+            matches={matches}
             routeHits={hitMap}
             selectedId={selectedId}
-            onSelect={(s) => {
-              select(s);
+            onSelect={(c) => {
+              select(c);
               setScreen("map");
             }}
           />
         )}
 
-        {sites.length === 0 ? (
+        {shown.length === 0 && place.status !== "loading" ? (
           <View style={styles.emptyBox} pointerEvents="none">
             <Text style={styles.emptyText}>
-              {route
-                ? `No chargers within ${corridorMi} mi of this route${query ? ` matching "${query}"` : ""}.`
-                : `No sites match "${query}".`}
+              {filtering
+                ? `No chargers next to ${placeLabel}${route ? " along this route" : " here"}. Tap "Show all" to see every charger.`
+                : route
+                  ? `No chargers within ${corridorMi} mi of this route.`
+                  : `No chargers match "${query}".`}
             </Text>
           </View>
         ) : null}
@@ -201,16 +420,28 @@ function AppBody() {
         {screen === "map" && !selected ? (
           <View style={styles.legend} pointerEvents="none">
             <View style={styles.legendRow}>
-              <LegendDot color={COLORS.at} label="At Target" />
-              <LegendDot color={COLORS.near} label="Near" />
-              <LegendDot color={COLORS.none} label="Other" />
+              {choice ? (
+                <>
+                  <LegendDot color={COLORS.at} label="At" />
+                  <LegendDot color={COLORS.near} label="Near" />
+                  {!onlyMatched ? <LegendDot color={COLORS.none} label="Other" /> : null}
+                  <LegendDot color={COLORS.place} label={placeLabel ?? ""} square />
+                </>
+              ) : (
+                <LegendDot color={COLORS.none} label="Fast charger" />
+              )}
             </View>
-            <Text style={styles.attribution}>Sites: NREL/NLR. Targets: OSM contributors.</Text>
+            <Text style={styles.attribution}>Chargers: NREL/NLR. Places: OSM contributors.</Text>
           </View>
         ) : null}
 
         {screen === "map" && selected ? (
-          <SiteDetail site={selected} onClose={() => setSelectedId(null)} />
+          <SiteDetail
+            site={selected}
+            match={matches.get(selected.id)}
+            placeLabel={placeLabel}
+            onClose={() => setSelectedId(null)}
+          />
         ) : null}
       </View>
     </SafeAreaView>
@@ -250,6 +481,9 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: COLORS.text },
   segmentText: { fontSize: 14, fontWeight: "600", color: COLORS.muted },
   segmentTextActive: { color: "#FFFFFF" },
+  statusRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
+  statusText: { fontSize: 13, color: COLORS.muted, marginTop: 6 },
+  link: { fontSize: 13, fontWeight: "700", color: COLORS.place, marginTop: 6 },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
   search: {
     flex: 1,
@@ -268,13 +502,13 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 12,
   },
-  routeBtnActive: { backgroundColor: "#1A73E8", borderColor: "#1A73E8" },
+  routeBtnActive: { backgroundColor: COLORS.route, borderColor: COLORS.route },
   routeBtnText: { fontSize: 14, fontWeight: "600", color: COLORS.text },
   routeBtnTextActive: { color: "#FFFFFF" },
   main: { flex: 1, backgroundColor: COLORS.bg },
   emptyBox: {
     position: "absolute",
-    top: 16,
+    top: 56,
     left: 16,
     right: 16,
     backgroundColor: COLORS.card,

@@ -1,5 +1,5 @@
 // Web map via Leaflet + OpenStreetMap tiles (react-native-maps has no web support).
-// Uses the canvas renderer so statewide data (about 1,000 markers) stays fast.
+// Uses the canvas renderer so statewide data (thousands of markers) stays fast.
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -12,29 +12,23 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
-import { data, matchColor, matchLabel, Site } from "../data";
+import { Bbox, Charger, COLORS, data } from "../data";
 import { LatLng } from "../route";
+import { MapProps, markerColor } from "./mapTypes";
 
-type Props = {
-  sites: Site[];
-  selectedId: string | null;
-  onSelect: (site: Site) => void;
-  routeLine?: LatLng[] | null;
-};
+// Place dots show from this zoom level in.
+const PLACES_MIN_ZOOM = 9;
 
-// Target dots show from this zoom level in.
-const TARGETS_MIN_ZOOM = 9;
-
-function FlyToSelected({ site }: { site: Site | undefined }) {
+function FlyToSelected({ charger }: { charger: Charger | undefined }) {
   const map = useMap();
   useEffect(() => {
-    if (!site) return;
+    if (!charger) return;
     // Shift the center down so the marker sits above the detail card.
     const zoom = 15;
     const offsetPx = map.getSize().y * 0.25;
-    const point = map.project([site.lat, site.lng], zoom).add([0, offsetPx]);
+    const point = map.project([charger.lat, charger.lng], zoom).add([0, offsetPx]);
     map.flyTo(map.unproject(point, zoom), zoom, { duration: 0.5 });
-  }, [site?.id]);
+  }, [charger?.id]);
   return null;
 }
 
@@ -51,15 +45,43 @@ function FitRoute({ line }: { line: LatLng[] | null | undefined }) {
   return null;
 }
 
-function ZoomWatcher({ onZoom }: { onZoom: (z: number) => void }) {
-  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) });
+function ViewWatcher({
+  onZoom,
+  onBounds,
+}: {
+  onZoom: (z: number) => void;
+  onBounds?: (b: Bbox) => void;
+}) {
+  const report = () => {
+    const b = map.getBounds();
+    onZoom(map.getZoom());
+    onBounds?.({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
+  };
+  const map = useMapEvents({ moveend: report, zoomend: report });
+  useEffect(() => {
+    // Leaflet needs a tick to size itself inside the flex layout.
+    const t = setTimeout(() => {
+      map.invalidateSize();
+      report();
+    }, 50);
+    return () => clearTimeout(t);
+  }, []);
   return null;
 }
 
-export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Props) {
+export default function SiteMap({
+  chargers,
+  matches,
+  pois,
+  selectedId,
+  onSelect,
+  routeLine,
+  onBoundsChange,
+}: MapProps) {
   const start = data.region.initialView;
-  const selected = sites.find((s) => s.id === selectedId);
+  const selected = chargers.find((c) => c.id === selectedId);
   const [zoom, setZoom] = useState(10);
+  const small = zoom < 9;
 
   return (
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -76,42 +98,46 @@ export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Prop
         {routeLine?.length ? (
           <Polyline
             positions={routeLine.map((p) => [p.lat, p.lng] as [number, number])}
-            pathOptions={{ color: "#1A73E8", weight: 5, opacity: 0.85 }}
+            pathOptions={{ color: COLORS.route, weight: 5, opacity: 0.85 }}
           />
         ) : null}
-        {zoom >= TARGETS_MIN_ZOOM
-          ? data.targets.map((t) => (
+        {zoom >= PLACES_MIN_ZOOM
+          ? pois.map((p) => (
               <CircleMarker
-                key={t.id}
-                center={[t.lat, t.lng]}
+                key={p.id}
+                center={[p.lat, p.lng]}
                 radius={5}
-                pathOptions={{ color: "#CC0000", weight: 3, fillColor: "#FFFFFF", fillOpacity: 1 }}
+                pathOptions={{ color: COLORS.place, weight: 3, fillColor: "#FFFFFF", fillOpacity: 1 }}
               >
-                <Tooltip>{t.branch ? `Target ${t.branch}` : "Target"}</Tooltip>
+                <Tooltip>{p.name}</Tooltip>
               </CircleMarker>
             ))
           : null}
-        {sites.map((s) => (
-          <CircleMarker
-            key={s.id}
-            center={[s.lat, s.lng]}
-            radius={s.id === selectedId ? 11 : zoom < 8 ? 5 : 8}
-            pathOptions={{
-              color: "#FFFFFF",
-              weight: zoom < 8 ? 1 : 2,
-              fillColor: matchColor(s.targetMatch),
-              fillOpacity: 1,
-            }}
-            eventHandlers={{ click: () => onSelect(s) }}
-          >
-            <Tooltip>
-              {s.name}, {s.city} - {s.stalls} stalls - {matchLabel(s.targetMatch)}
-            </Tooltip>
-          </CircleMarker>
-        ))}
-        <ZoomWatcher onZoom={setZoom} />
+        {chargers.map((c) => {
+          const m = matches.get(c.id);
+          return (
+            <CircleMarker
+              key={c.id}
+              center={[c.lat, c.lng]}
+              radius={c.id === selectedId ? 11 : small ? (m ? 5 : 3) : m ? 8 : 6}
+              pathOptions={{
+                color: "#FFFFFF",
+                weight: small ? 1 : 2,
+                fillColor: markerColor(m),
+                fillOpacity: 1,
+              }}
+              eventHandlers={{ click: () => onSelect(c) }}
+            >
+              <Tooltip>
+                {c.name} - {c.network} - {c.stalls} fast stalls
+                {m ? ` - next to ${m.poi.name}` : ""}
+              </Tooltip>
+            </CircleMarker>
+          );
+        })}
+        <ViewWatcher onZoom={setZoom} onBounds={onBoundsChange} />
         <FitRoute line={routeLine} />
-        <FlyToSelected site={selected} />
+        <FlyToSelected charger={selected} />
       </MapContainer>
     </View>
   );

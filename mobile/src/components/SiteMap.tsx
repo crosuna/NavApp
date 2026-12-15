@@ -4,28 +4,37 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView, { Marker, Polyline, Region } from "react-native-maps";
-import { data, matchColor, matchLabel, Site } from "../data";
-import { LatLng } from "../route";
+import { Bbox, COLORS, data } from "../data";
+import { MapProps, markerColor } from "./mapTypes";
 
-type Props = {
-  sites: Site[];
-  selectedId: string | null;
-  onSelect: (site: Site) => void;
-  routeLine?: LatLng[] | null;
-};
-
-// Hide Target dots when zoomed out past this many degrees of latitude.
-const TARGETS_MAX_LAT_DELTA = 1.2;
+// Hide place dots and draw no more than this many chargers when zoomed far out.
+const PLACES_MAX_LAT_DELTA = 1.2;
 
 function inRegion(p: { lat: number; lng: number }, r: Region, margin = 0.5): boolean {
-  const latPad = r.latitudeDelta * (0.5 + margin);
-  const lngPad = r.longitudeDelta * (0.5 + margin);
   return (
-    Math.abs(p.lat - r.latitude) <= latPad && Math.abs(p.lng - r.longitude) <= lngPad
+    Math.abs(p.lat - r.latitude) <= r.latitudeDelta * (0.5 + margin) &&
+    Math.abs(p.lng - r.longitude) <= r.longitudeDelta * (0.5 + margin)
   );
 }
 
-export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Props) {
+function toBbox(r: Region): Bbox {
+  return {
+    south: r.latitude - r.latitudeDelta / 2,
+    north: r.latitude + r.latitudeDelta / 2,
+    west: r.longitude - r.longitudeDelta / 2,
+    east: r.longitude + r.longitudeDelta / 2,
+  };
+}
+
+export default function SiteMap({
+  chargers,
+  matches,
+  pois,
+  selectedId,
+  onSelect,
+  routeLine,
+  onBoundsChange,
+}: MapProps) {
   const mapRef = useRef<MapView>(null);
   const start = data.region.initialView;
   const initialRegion: Region = {
@@ -37,11 +46,15 @@ export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Prop
   const [region, setRegion] = useState<Region>(initialRegion);
 
   useEffect(() => {
-    const s = sites.find((x) => x.id === selectedId);
-    if (s && mapRef.current) {
+    onBoundsChange?.(toBbox(initialRegion));
+  }, []);
+
+  useEffect(() => {
+    const c = chargers.find((x) => x.id === selectedId);
+    if (c && mapRef.current) {
       mapRef.current.animateToRegion(
-        // Center below the site so the marker sits above the detail card.
-        { latitude: s.lat - 0.03 * 0.25, longitude: s.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 },
+        // Center below the charger so the marker sits above the detail card.
+        { latitude: c.lat - 0.03 * 0.25, longitude: c.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 },
         400
       );
     }
@@ -56,16 +69,13 @@ export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Prop
     }
   }, [routeLine]);
 
-  const visibleSites = useMemo(
-    () => sites.filter((s) => s.id === selectedId || inRegion(s, region)),
-    [sites, region, selectedId]
+  const visibleChargers = useMemo(
+    () => chargers.filter((c) => c.id === selectedId || inRegion(c, region)),
+    [chargers, region, selectedId]
   );
-  const visibleTargets = useMemo(
-    () =>
-      region.latitudeDelta > TARGETS_MAX_LAT_DELTA
-        ? []
-        : data.targets.filter((t) => inRegion(t, region)),
-    [region]
+  const visiblePois = useMemo(
+    () => (region.latitudeDelta > PLACES_MAX_LAT_DELTA ? [] : pois.filter((p) => inRegion(p, region))),
+    [pois, region]
   );
 
   return (
@@ -73,49 +83,54 @@ export default function SiteMap({ sites, selectedId, onSelect, routeLine }: Prop
       ref={mapRef}
       style={StyleSheet.absoluteFill}
       initialRegion={initialRegion}
-      onRegionChangeComplete={setRegion}
+      onRegionChangeComplete={(r) => {
+        setRegion(r);
+        onBoundsChange?.(toBbox(r));
+      }}
       showsUserLocation={false}
     >
       {routeLine?.length ? (
         <Polyline
           coordinates={routeLine.map((p) => ({ latitude: p.lat, longitude: p.lng }))}
-          strokeColor="#1A73E8"
+          strokeColor={COLORS.route}
           strokeWidth={5}
         />
       ) : null}
-      {visibleTargets.map((t) => (
+      {visiblePois.map((p) => (
         <Marker
-          key={t.id}
-          coordinate={{ latitude: t.lat, longitude: t.lng }}
-          title={t.branch ? `Target ${t.branch}` : "Target"}
-          description={t.address ?? undefined}
+          key={p.id}
+          coordinate={{ latitude: p.lat, longitude: p.lng }}
+          title={p.name}
           anchor={{ x: 0.5, y: 0.5 }}
           tracksViewChanges={false}
         >
-          <View style={styles.targetDot} />
+          <View style={styles.placeDot} />
         </Marker>
       ))}
-      {visibleSites.map((s) => (
-        <Marker
-          key={s.id}
-          coordinate={{ latitude: s.lat, longitude: s.lng }}
-          title={s.name}
-          description={`${s.stalls} stalls - ${matchLabel(s.targetMatch)}`}
-          pinColor={matchColor(s.targetMatch)}
-          onPress={() => onSelect(s)}
-        />
-      ))}
+      {visibleChargers.map((c) => {
+        const m = matches.get(c.id);
+        return (
+          <Marker
+            key={c.id}
+            coordinate={{ latitude: c.lat, longitude: c.lng }}
+            title={c.name}
+            description={`${c.network} - ${c.stalls} fast stalls${m ? ` - next to ${m.poi.name}` : ""}`}
+            pinColor={markerColor(m)}
+            onPress={() => onSelect(c)}
+          />
+        );
+      })}
     </MapView>
   );
 }
 
 const styles = StyleSheet.create({
-  targetDot: {
+  placeDot: {
     width: 12,
     height: 12,
-    borderRadius: 6,
+    borderRadius: 3,
     backgroundColor: "#FFFFFF",
     borderWidth: 3,
-    borderColor: "#CC0000",
+    borderColor: COLORS.place,
   },
 });

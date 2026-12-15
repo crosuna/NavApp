@@ -13,7 +13,8 @@ type Props = {
   corridorMi: CorridorMiles;
   onCorridorChange: (mi: CorridorMiles) => void;
   hitCount: number;
-  targetHitCount: number;
+  matchCount: number;
+  placeLabel: string | null;
   onPlan: (from: string, to: string) => void;
   onClear: () => void;
 };
@@ -25,7 +26,8 @@ export default function RoutePanel({
   corridorMi,
   onCorridorChange,
   hitCount,
-  targetHitCount,
+  matchCount,
+  placeLabel,
   onPlan,
   onClear,
 }: Props) {
@@ -44,7 +46,7 @@ export default function RoutePanel({
             <Text style={styles.summaryText}>
               {formatMiles(route.distanceM)}, {formatDuration(route.durationS)}. {hitCount}{" "}
               {hitCount === 1 ? "charger" : "chargers"} within {corridorMi} mi
-              {targetHitCount ? `, ${targetHitCount} by a Target` : ""}.
+              {placeLabel ? `, ${matchCount} next to ${placeLabel}` : ""}.
             </Text>
           </View>
           <Pressable onPress={onClear} hitSlop={8}>

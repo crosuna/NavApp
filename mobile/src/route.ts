@@ -5,7 +5,7 @@
 // (the plan names Google Routes API).
 import * as Location from "expo-location";
 import { Platform } from "react-native";
-import { data, Site } from "./data";
+import { Charger, data } from "./data";
 
 export type LatLng = { lat: number; lng: number };
 export type Place = LatLng & { label: string };
@@ -19,7 +19,7 @@ export type RouteResult = {
 };
 
 export type CorridorHit = {
-  site: Site;
+  charger: Charger;
   offRouteM: number; // straight-line distance from the route
   alongM: number; // distance from the start, measured along the route
 };
@@ -109,27 +109,23 @@ export async function getRoute(from: Place, to: Place): Promise<RouteResult> {
   };
 }
 
-// Sites within maxOffM of the route line, ordered by where they fall along the route.
-export function corridor(sites: Site[], line: LatLng[], maxOffM: number): CorridorHit[] {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const hits: CorridorHit[] = [];
+const R = 6371000;
+const toRad = (d: number) => (d * Math.PI) / 180;
 
-  for (const site of sites) {
-    const cosLat = Math.cos(toRad(site.lat));
-    // Flat projection around the site, in meters.
-    const pts = line.map((p) => [
-      toRad(p.lng - site.lng) * R * cosLat,
-      toRad(p.lat - site.lat) * R,
-    ]);
-    let bestOff = Infinity;
-    let bestAlong = 0;
-    let walked = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [x1, y1] = pts[i];
-      const [x2, y2] = pts[i + 1];
-      const dx = x2 - x1;
-      const dy = y2 - y1;
+// Straight-line distance from p to the route line, and how far along the route that point is.
+export function distanceToLine(p: LatLng, line: LatLng[]): { offM: number; alongM: number } {
+  const cosLat = Math.cos(toRad(p.lat));
+  let bestOff = Infinity;
+  let bestAlong = 0;
+  let walked = 0;
+  let prev: [number, number] | null = null;
+  for (const q of line) {
+    // Flat projection around p, in meters.
+    const cur: [number, number] = [toRad(q.lng - p.lng) * R * cosLat, toRad(q.lat - p.lat) * R];
+    if (prev) {
+      const [x1, y1] = prev;
+      const dx = cur[0] - x1;
+      const dy = cur[1] - y1;
       const len = Math.hypot(dx, dy);
       const t = len ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / (len * len))) : 0;
       const off = Math.hypot(x1 + t * dx, y1 + t * dy);
@@ -139,7 +135,28 @@ export function corridor(sites: Site[], line: LatLng[], maxOffM: number): Corrid
       }
       walked += len;
     }
-    if (bestOff <= maxOffM) hits.push({ site, offRouteM: bestOff, alongM: bestAlong });
+    prev = cur;
+  }
+  return { offM: bestOff, alongM: bestAlong };
+}
+
+// Chargers within maxOffM of the route line, ordered by where they fall along the route.
+export function corridor(chargers: Charger[], line: LatLng[], maxOffM: number): CorridorHit[] {
+  // Quick box check first: skip chargers far outside the route's bounds.
+  const padLat = maxOffM / 111000 + 0.01;
+  let s = Infinity, w = Infinity, n = -Infinity, e = -Infinity;
+  for (const p of line) {
+    s = Math.min(s, p.lat); n = Math.max(n, p.lat);
+    w = Math.min(w, p.lng); e = Math.max(e, p.lng);
+  }
+  const padLng = padLat / Math.cos(toRad((s + n) / 2));
+
+  const hits: CorridorHit[] = [];
+  for (const charger of chargers) {
+    if (charger.lat < s - padLat || charger.lat > n + padLat) continue;
+    if (charger.lng < w - padLng || charger.lng > e + padLng) continue;
+    const { offM, alongM } = distanceToLine(charger, line);
+    if (offM <= maxOffM) hits.push({ charger, offRouteM: offM, alongM });
   }
   return hits.sort((a, b) => a.alongM - b.alongM);
 }
