@@ -161,23 +161,86 @@ export function distanceToLine(p: LatLng, line: LatLng[]): { offM: number; along
   return { offM: bestOff, alongM: bestAlong };
 }
 
+// Which parts of a route line pass within maxOffM of a point, found through a grid so a
+// long route (thousands of points) is not walked once per charger. Each segment goes in
+// every grid cell its box, padded by maxOffM, touches; any point within maxOffM of the
+// segment lies in that padded box, so checking only its own cell's segments is exact.
+export type LineIndex = { near: (p: LatLng) => { offM: number; alongM: number } | null };
+
+export function lineIndex(line: LatLng[], maxOffM: number): LineIndex {
+  let s = Infinity, n = -Infinity;
+  for (const p of line) {
+    s = Math.min(s, p.lat);
+    n = Math.max(n, p.lat);
+  }
+  const maxAbsLat = Math.max(Math.abs(s), Math.abs(n));
+  const padLat = maxOffM / 111000 + 0.001;
+  const padLng = padLat / Math.cos(toRad(Math.min(maxAbsLat + padLat, 89)));
+  const cell = Math.max(0.02, padLat * 2);
+  const key = (i: number, j: number) => i * 100003 + j;
+
+  // Distance from the start to each point, measured along the line.
+  const start: number[] = [0];
+  for (let k = 1; k < line.length; k++) {
+    const a = line[k - 1];
+    const b = line[k];
+    const cosLat = Math.cos(toRad((a.lat + b.lat) / 2));
+    start.push(start[k - 1] + Math.hypot(toRad(b.lng - a.lng) * R * cosLat, toRad(b.lat - a.lat) * R));
+  }
+
+  const grid = new Map<number, number[]>();
+  for (let k = 1; k < line.length; k++) {
+    const a = line[k - 1];
+    const b = line[k];
+    const i0 = Math.floor((Math.min(a.lat, b.lat) - padLat) / cell);
+    const i1 = Math.floor((Math.max(a.lat, b.lat) + padLat) / cell);
+    const j0 = Math.floor((Math.min(a.lng, b.lng) - padLng) / cell);
+    const j1 = Math.floor((Math.max(a.lng, b.lng) + padLng) / cell);
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const list = grid.get(key(i, j));
+        if (list) list.push(k);
+        else grid.set(key(i, j), [k]);
+      }
+    }
+  }
+
+  return {
+    near(p) {
+      const segs = grid.get(key(Math.floor(p.lat / cell), Math.floor(p.lng / cell)));
+      if (!segs) return null;
+      const cosLat = Math.cos(toRad(p.lat));
+      let bestOff = Infinity;
+      let bestAlong = 0;
+      for (const k of segs) {
+        // Flat projection around p, in meters.
+        const a = line[k - 1];
+        const b = line[k];
+        const x1 = toRad(a.lng - p.lng) * R * cosLat;
+        const y1 = toRad(a.lat - p.lat) * R;
+        const dx = toRad(b.lng - p.lng) * R * cosLat - x1;
+        const dy = toRad(b.lat - p.lat) * R - y1;
+        const len2 = dx * dx + dy * dy;
+        const t = len2 ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / len2)) : 0;
+        const off = Math.hypot(x1 + t * dx, y1 + t * dy);
+        if (off < bestOff) {
+          bestOff = off;
+          bestAlong = start[k - 1] + t * (start[k] - start[k - 1]);
+        }
+      }
+      return bestOff <= maxOffM ? { offM: bestOff, alongM: bestAlong } : null;
+    },
+  };
+}
+
 // Chargers within maxOffM of the route line, ordered by where they fall along the route.
 export function corridor(chargers: Charger[], line: LatLng[], maxOffM: number): CorridorHit[] {
-  // Quick box check first: skip chargers far outside the route's bounds.
-  const padLat = maxOffM / 111000 + 0.01;
-  let s = Infinity, w = Infinity, n = -Infinity, e = -Infinity;
-  for (const p of line) {
-    s = Math.min(s, p.lat); n = Math.max(n, p.lat);
-    w = Math.min(w, p.lng); e = Math.max(e, p.lng);
-  }
-  const padLng = padLat / Math.cos(toRad((s + n) / 2));
-
+  if (line.length < 2) return [];
+  const index = lineIndex(line, maxOffM);
   const hits: CorridorHit[] = [];
   for (const charger of chargers) {
-    if (charger.lat < s - padLat || charger.lat > n + padLat) continue;
-    if (charger.lng < w - padLng || charger.lng > e + padLng) continue;
-    const { offM, alongM } = distanceToLine(charger, line);
-    if (offM <= maxOffM) hits.push({ charger, offRouteM: offM, alongM });
+    const near = index.near(charger);
+    if (near) hits.push({ charger, offRouteM: near.offM, alongM: near.alongM });
   }
   return hits.sort((a, b) => a.alongM - b.alongM);
 }

@@ -76,3 +76,40 @@ describe("longestGap", () => {
     expect(longestGap([120, 30, 50], 150)).toBe(70);
   });
 });
+
+describe("corridor grid", () => {
+  // A seeded random generator, so the test is the same every run.
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  it("finds exactly the chargers a full check of every route segment finds", () => {
+    // A winding 300-point route through San Diego county and 2,000 chargers around it.
+    const route: LatLng[] = Array.from({ length: 300 }, (_, i) => ({
+      lat: 32.6 + i * 0.002 + Math.sin(i / 9) * 0.03,
+      lng: -117.2 + i * 0.001 + Math.cos(i / 7) * 0.03,
+    }));
+    const list: Charger[] = Array.from({ length: 2000 }, (_, i) => ({
+      ...charger(`c${i}`, 0, 0),
+      lat: 32.5 + rand() * 0.9,
+      lng: -117.35 + rand() * 0.65,
+    }));
+    for (const maxOffM of [400, 1609, 8047]) {
+      const want = list
+        .map((c) => ({ c, ...distanceToLine(c, route) }))
+        .filter((h) => h.offM <= maxOffM)
+        .map((h) => h.c.id)
+        .sort();
+      const got = corridor(list, route, maxOffM);
+      expect(got.map((h) => h.charger.id).sort()).toEqual(want);
+      for (const h of got) {
+        expect(h.offRouteM).toBeCloseTo(distanceToLine(h.charger, route).offM, 3);
+      }
+      // In route order.
+      expect(got.map((h) => h.alongM)).toEqual([...got.map((h) => h.alongM)].sort((a, b) => a - b));
+    }
+  });
+
+  it("handles a route of one point", () => {
+    expect(corridor([charger("c", 0, 0)], [line[0]], 1609)).toEqual([]);
+  });
+});

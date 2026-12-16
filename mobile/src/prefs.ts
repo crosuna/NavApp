@@ -65,3 +65,9 @@ export function addRecent(list: string[], text: string): string[] {
   const t = text.trim();
   return [t, ...list.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, MAX_RECENT);
 }
+
+// Forget saved view settings (network, place, route width, recent searches). Notes are
+// stored separately and are kept.
+export async function clearPrefs(): Promise<void> {
+  await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+}

@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import CrashScreen from "./src/components/CrashScreen";
 import PlacePicker from "./src/components/PlacePicker";
 import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
 import SiteDetail from "./src/components/SiteDetail";
@@ -732,9 +733,11 @@ function AppBody() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <NotesProvider>
-        <AppBody />
-      </NotesProvider>
+      <CrashScreen>
+        <NotesProvider>
+          <AppBody />
+        </NotesProvider>
+      </CrashScreen>
     </SafeAreaProvider>
   );
 }

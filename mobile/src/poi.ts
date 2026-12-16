@@ -11,7 +11,7 @@ import { Bbox, Charger, inBbox } from "./data";
 import { nominatimSearch } from "./nominatim";
 import { isNetworkError, OfflineError } from "./offline";
 import { abortError, exclusive, pacer, throwIfAborted, timedFetch } from "./pace";
-import { distanceToLine, LatLng } from "./route";
+import { LatLng, LineIndex, lineIndex } from "./route";
 
 export type Preset = {
   id: string;
@@ -108,9 +108,20 @@ function bundledPois(preset: Preset): Poi[] {
   return list;
 }
 
+// Route areas are checked through a grid index per line (see lineIndex), built once per
+// line and radius.
+const lineIndexes = new WeakMap<LatLng[], Map<number, LineIndex>>();
+function indexFor(line: LatLng[], radiusM: number): LineIndex {
+  let byRadius = lineIndexes.get(line);
+  if (!byRadius) lineIndexes.set(line, (byRadius = new Map()));
+  let index = byRadius.get(radiusM);
+  if (!index) byRadius.set(radiusM, (index = lineIndex(line, radiusM)));
+  return index;
+}
+
 function inArea(p: LatLng, area: SearchArea): boolean {
   if (area.kind === "bbox") return inBbox(p, area.bbox);
-  return area.lines.some((line) => distanceToLine(p, line).offM <= area.radiusM);
+  return area.lines.some((line) => line.length > 1 && indexFor(line, area.radiusM).near(p) !== null);
 }
 
 // ---------- Live lookup ----------
@@ -735,13 +746,40 @@ function outlineMeters(p: LatLng, outline: [number, number][]): number {
 }
 
 // For each charger, the best-matching place within the "near" distance, if any.
+// How far from a charger (in degrees) to look for places: about 1.1 km, well past "near".
+const MATCH_LAT = 0.01;
+const MATCH_LNG = 0.012;
+
 export function matchChargers(chargers: Charger[], pois: Poi[]): Map<string, ChargerMatch> {
   const result = new Map<string, ChargerMatch>();
   if (!pois.length) return result;
+  // Places go in a grid of MATCH_LAT x MATCH_LNG cells; a charger only looks at its own
+  // cell and the eight around it, which hold every place inside its search window.
+  const cellOf = (lat: number, lng: number) => [Math.floor(lat / MATCH_LAT), Math.floor(lng / MATCH_LNG)];
+  const grid = new Map<string, number[]>();
+  pois.forEach((p, idx) => {
+    const [i, j] = cellOf(p.lat, p.lng);
+    const k = `${i},${j}`;
+    const list = grid.get(k);
+    if (list) list.push(idx);
+    else grid.set(k, [idx]);
+  });
+  const near: number[] = [];
   for (const c of chargers) {
+    const [ci, cj] = cellOf(c.lat, c.lng);
+    near.length = 0;
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      for (let j = cj - 1; j <= cj + 1; j++) {
+        const list = grid.get(`${i},${j}`);
+        if (list) near.push(...list);
+      }
+    }
+    // Same order as the full list, so ties go the same way.
+    near.sort((a, b) => a - b);
     let best: { poi: Poi; d: number; kind: "outline" | "point"; score: number } | null = null;
-    for (const poi of pois) {
-      if (Math.abs(poi.lat - c.lat) > 0.01 || Math.abs(poi.lng - c.lng) > 0.012) continue;
+    for (const idx of near) {
+      const poi = pois[idx];
+      if (Math.abs(poi.lat - c.lat) > MATCH_LAT || Math.abs(poi.lng - c.lng) > MATCH_LNG) continue;
       const kind = poi.outline ? "outline" : "point";
       const d = poi.outline ? outlineMeters(c, poi.outline) : pointMeters(c, poi);
       const score = d / THRESHOLDS[kind].near;

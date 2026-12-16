@@ -86,3 +86,57 @@ describe("matchChargers with a point place", () => {
     expect(matchChargers([charger("c", 0, 0)], []).size).toBe(0);
   });
 });
+
+describe("matchChargers grid", () => {
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  // Checking every place one by one: the best score (distance over the "near" limit) wins.
+  // Distances come back rounded to the meter, so near-ties are compared by score, not id.
+  function bruteForce(chargers: Charger[], pois: Poi[]) {
+    const out = new Map<string, number>();
+    for (const c of chargers) {
+      let best: { id: string; score: number } | null = null;
+      for (const p of pois) {
+        const m = matchChargers([c], [p]).get(c.id);
+        if (!m) continue;
+        const score = m.distanceM / THRESHOLDS[p.outline ? "outline" : "point"].near;
+        if (!best || score < best.score) best = { id: p.id, score };
+      }
+      if (best) out.set(c.id, best.score);
+    }
+    return out;
+  }
+
+  it("matches the same places as checking every place, across grid cell edges", () => {
+    // Clustered around grid lines (multiples of 0.01 / 0.012 degrees) on purpose.
+    const near = (base: number, spread: number) => base + (rand() - 0.5) * spread;
+    const pois: Poi[] = Array.from({ length: 300 }, (_, i) => ({
+      id: `p${i}`,
+      name: `P${i}`,
+      lat: near(33.0, 0.03),
+      lng: near(-117.012, 0.036),
+      outline: null,
+    }));
+    const chargers: Charger[] = Array.from({ length: 300 }, (_, i) => ({
+      id: `c${i}`,
+      name: `C${i}`,
+      network: "x",
+      tesla: false,
+      address: "",
+      city: "",
+      zip: "",
+      stalls: 1,
+      lat: near(33.0, 0.03),
+      lng: near(-117.012, 0.036),
+    }));
+    const fast = matchChargers(chargers, pois);
+    const brute = bruteForce(chargers, pois);
+    expect([...fast.keys()].sort()).toEqual([...brute.keys()].sort());
+    for (const [id, m] of fast) {
+      const score = m.distanceM / THRESHOLDS[m.measuredTo === "building" ? "outline" : "point"].near;
+      expect(score).toBeCloseTo(brute.get(id)!, 6);
+    }
+    expect(brute.size).toBeGreaterThan(100);
+  });
+});
