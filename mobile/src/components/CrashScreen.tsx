@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "700", color: COLORS.text },
   body: { fontSize: 15, color: COLORS.text, textAlign: "center" },
   button: { backgroundColor: COLORS.text, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 32 },
-  buttonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  buttonText: { color: COLORS.onText, fontSize: 15, fontWeight: "700" },
   secondary: { paddingVertical: 8, paddingHorizontal: 12 },
   secondaryText: { color: COLORS.text, fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
   detail: { fontSize: 12, color: COLORS.muted, textAlign: "center", marginTop: 8 },

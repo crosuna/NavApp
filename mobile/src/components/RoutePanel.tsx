@@ -1,7 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { COLORS } from "../data";
+import { parseRange, rangeCheck, RangeCheck } from "../range";
 import { formatDuration, formatMiles, MY_LOCATION, RouteResult } from "../route";
+
+const RANGE_TEXT: Record<RangeCheck, string> = {
+  ok: "within your range",
+  tight: "close to your range",
+  over: "longer than your range",
+};
+const rangeColor = (c: RangeCheck | null) =>
+  c === "over" ? COLORS.danger : c === "tight" ? COLORS.near : undefined;
 
 export const CORRIDOR_OPTIONS = [1, 2, 5] as const;
 export type CorridorMiles = (typeof CORRIDOR_OPTIONS)[number];
@@ -20,6 +29,8 @@ type Props = {
   error: string | null;
   corridorMi: CorridorMiles;
   onCorridorChange: (mi: CorridorMiles) => void;
+  rangeMi: number | null;
+  onRangeChange: (mi: number | null) => void;
   hitCount: number;
   matchCount: number;
   placeLabel: string | null;
@@ -36,6 +47,8 @@ export default function RoutePanel({
   error,
   corridorMi,
   onCorridorChange,
+  rangeMi,
+  onRangeChange,
   hitCount,
   matchCount,
   placeLabel,
@@ -48,6 +61,14 @@ export default function RoutePanel({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const canGo = from.trim() && to.trim() && !busy;
+  const [rangeText, setRangeText] = useState(rangeMi ? String(rangeMi) : "");
+  useEffect(() => setRangeText(rangeMi ? String(rangeMi) : ""), [rangeMi]);
+  const commitRange = () => {
+    const mi = parseRange(rangeText);
+    onRangeChange(mi);
+    setRangeText(mi ? String(mi) : "");
+  };
+  const activeCheck = options[activeIndex] ? rangeCheck(options[activeIndex].maxGapM, rangeMi) : null;
 
   return (
     <View style={styles.panel}>
@@ -63,9 +84,10 @@ export default function RoutePanel({
               {placeLabel ? `, ${matchCount} next to ${placeLabel}` : ""}.
             </Text>
             {options[activeIndex] ? (
-              <Text style={styles.summaryText}>
+              <Text style={[styles.summaryText, activeCheck && activeCheck !== "ok" ? { color: rangeColor(activeCheck), fontWeight: "700" } : null]}>
                 Longest stretch without one{placeLabel ? ` next to ${placeLabel}` : ""}:{" "}
                 {formatMiles(options[activeIndex].maxGapM)}
+                {activeCheck ? ` (${RANGE_TEXT[activeCheck]} of ${rangeMi} mi)` : ""}
               </Text>
             ) : null}
           </View>
@@ -86,7 +108,8 @@ export default function RoutePanel({
                 accessibilityLabel={
                   `Route ${"ABC"[i]}${extra > 0 ? `, ${extra} minutes longer` : ", fastest"}. ` +
                   `${placeLabel ? `${o.matchCount} chargers next to ${placeLabel}` : `${o.hitCount} chargers`}. ` +
-                  `Longest gap ${formatMiles(o.maxGapM)}.`
+                  `Longest gap ${formatMiles(o.maxGapM)}` +
+                  (rangeCheck(o.maxGapM, rangeMi) ? `, ${RANGE_TEXT[rangeCheck(o.maxGapM, rangeMi)!]}.` : ".")
                 }
                 accessibilityState={{ selected: on }}
                 key={i}
@@ -100,8 +123,16 @@ export default function RoutePanel({
                 <Text style={[styles.optionText, on && styles.optionTextActive]} numberOfLines={1}>
                   {placeLabel ? `${o.matchCount} next to ${placeLabel}` : `${o.hitCount} chargers`}
                 </Text>
-                <Text style={[styles.optionText, on && styles.optionTextActive]} numberOfLines={1}>
+                <Text
+                  style={[
+                    styles.optionText,
+                    on && styles.optionTextActive,
+                    rangeColor(rangeCheck(o.maxGapM, rangeMi)) ? { color: rangeColor(rangeCheck(o.maxGapM, rangeMi)), fontWeight: "700" } : null,
+                  ]}
+                  numberOfLines={1}
+                >
                   Longest gap {formatMiles(o.maxGapM)}
+                  {rangeCheck(o.maxGapM, rangeMi) === "over" ? " - too far" : ""}
                 </Text>
               </Pressable>
             );
@@ -137,6 +168,25 @@ export default function RoutePanel({
           />
         </>
       )}
+
+      <View style={styles.bottomRow}>
+        <Text style={styles.label}>Car range</Text>
+        <TextInput
+          value={rangeText}
+          onChangeText={setRangeText}
+          onEndEditing={commitRange}
+          onSubmitEditing={commitRange}
+          onBlur={commitRange}
+          placeholder="miles"
+          placeholderTextColor={COLORS.muted}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          maxLength={3}
+          accessibilityLabel="Car range in miles, to flag long stretches without a charger"
+          style={[styles.input, styles.rangeInput]}
+        />
+        <Text style={styles.label}>mi</Text>
+      </View>
 
       <View style={styles.bottomRow}>
         <Text style={styles.label}>Within</Text>
@@ -194,22 +244,23 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   fromRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  inputMine: { color: "#1A73E8", fontWeight: "600" },
+  inputMine: { color: COLORS.route, fontWeight: "600" },
   mine: {
     borderWidth: 1,
-    borderColor: "#1A73E8",
+    borderColor: COLORS.route,
     borderRadius: 8,
     paddingVertical: 7,
     paddingHorizontal: 10,
   },
-  mineText: { color: "#1A73E8", fontSize: 13, fontWeight: "600" },
+  mineText: { color: COLORS.route, fontSize: 13, fontWeight: "600" },
   bottomRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   label: { fontSize: 13, color: COLORS.muted },
+  rangeInput: { width: 72, paddingVertical: 5, textAlign: "center" },
   segmented: { flexDirection: "row", backgroundColor: COLORS.bg, borderRadius: 8, padding: 2 },
   segment: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 6 },
   segmentActive: { backgroundColor: COLORS.text },
   segmentText: { fontSize: 13, fontWeight: "600", color: COLORS.muted },
-  segmentTextActive: { color: "#FFFFFF" },
+  segmentTextActive: { color: COLORS.onText },
   go: {
     backgroundColor: COLORS.text,
     borderRadius: 8,
@@ -231,7 +282,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
   },
-  optionActive: { borderColor: COLORS.route, backgroundColor: "#E8F0FE" },
+  optionActive: { borderColor: COLORS.route, backgroundColor: COLORS.routeTint },
   optionTitle: { fontSize: 13, fontWeight: "700", color: COLORS.text },
   optionText: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
   optionTextActive: { color: COLORS.route },

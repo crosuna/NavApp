@@ -12,7 +12,15 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
-import { Bbox, Charger, COLORS, data, stallsLabel } from "../data";
+import { Bbox, Charger, COLORS, DARK_MODE, data, stallsLabel } from "../data";
+
+// Dark mode on web: the OpenStreetMap tiles are light only, so invert them.
+if (DARK_MODE && typeof document !== "undefined" && !document.getElementById("navapp-dark-tiles")) {
+  const style = document.createElement("style");
+  style.id = "navapp-dark-tiles";
+  style.textContent = ".navapp-dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }";
+  document.head.appendChild(style);
+}
 import { LatLng } from "../route";
 import { MapProps, markerColor } from "./mapTypes";
 
@@ -107,6 +115,7 @@ export default function SiteMap({
         style={{ height: "100%", width: "100%" }}
       >
         <TileLayer
+          className={DARK_MODE ? "navapp-dark-tiles" : undefined}
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />

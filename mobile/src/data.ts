@@ -1,4 +1,4 @@
-import { Linking, Platform } from "react-native";
+import { Appearance, Linking, Platform } from "react-native";
 import raw from "../data/chargers.json";
 
 export type Charger = {
@@ -63,20 +63,47 @@ export function inBbox(p: { lat: number; lng: number }, b: Bbox): boolean {
   return p.lat >= b.south && p.lat <= b.north && p.lng >= b.west && p.lng <= b.east;
 }
 
-export const COLORS = {
+// Light or dark, following the phone's setting when the app starts.
+const LIGHT = {
   at: "#0A8F5A",
   near: "#E07B00",
   none: "#3E4A59",
   place: "#7B3FE4",
   route: "#1A73E8",
   routeAlt: "#8A96A3",
+  routeTint: "#E8F0FE", // selected route option
   bg: "#F4F5F7",
   card: "#FFFFFF",
   text: "#171A1F",
   muted: "#5F6B7A",
   border: "#DDE1E6",
   error: "#C62828",
+  danger: "#C62828",
+  onText: "#FFFFFF", // text on a COLORS.text background (dark buttons)
+  overlay: "rgba(255,255,255,0.95)", // map legend
 };
+
+const DARK: typeof LIGHT = {
+  at: "#2DB67C",
+  near: "#F29A2E",
+  none: "#8A97A8",
+  place: "#A77BFF",
+  route: "#5B9BFF",
+  routeAlt: "#6B7682",
+  routeTint: "#1B2B45",
+  bg: "#0F1115",
+  card: "#1A1D23",
+  text: "#E8EAED",
+  muted: "#9AA4B1",
+  border: "#2E333B",
+  error: "#FF6B6B",
+  danger: "#FF6B6B",
+  onText: "#111317",
+  overlay: "rgba(26,29,35,0.95)",
+};
+
+export const DARK_MODE = Appearance.getColorScheme() === "dark";
+export const COLORS = DARK_MODE ? DARK : LIGHT;
 
 // "SHOPPING_CENTER" -> "Shopping center"
 export function facilityLabel(f?: string | null): string {
@@ -106,6 +133,25 @@ export function formatDistance(m: number): string {
   const feet = m * 3.28084;
   if (feet < 1000) return `${Math.round(feet / 10) * 10} ft`;
   return `${(m / 1609.344).toFixed(1)} mi`;
+}
+
+type Point = { lat: number; lng: number };
+const pt = (p: Point) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+
+/**
+ * Directions for a route with the charger as a stop on the way. Google Maps takes stops in
+ * a link on every platform (the app if installed, else the browser); Apple Maps links
+ * can't add a stop, so iPhone uses this link too.
+ */
+export function stopoverUrl(from: Point, stop: Point, to: Point): string {
+  return (
+    "https://www.google.com/maps/dir/?api=1&travelmode=driving" +
+    `&origin=${pt(from)}&destination=${pt(to)}&waypoints=${pt(stop)}`
+  );
+}
+
+export function openStopover(from: Point, stop: Point, to: Point) {
+  Linking.openURL(stopoverUrl(from, stop, to));
 }
 
 export function openDirections(lat: number, lng: number, label: string) {

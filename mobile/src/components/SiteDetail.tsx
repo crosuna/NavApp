@@ -17,7 +17,10 @@ import {
   facilityLabel,
   formatDistance,
   openDirections,
+  openStopover,
 } from "../data";
+import { useFavorites } from "../favorites";
+import { RouteResult } from "../route";
 import { useKeyboardOverlap } from "../keyboard";
 import { NoteKind, useSiteNotes } from "../notes";
 import { ChargerMatch } from "../poi";
@@ -27,6 +30,7 @@ type Props = {
   site: Charger;
   match: ChargerMatch | undefined;
   placeLabel: string | null; // the kind of place being searched for, if any
+  route?: RouteResult | null; // when set, offer directions with this charger as a stop
   onClose: () => void;
 };
 
@@ -125,7 +129,9 @@ function NotesSection({ siteId }: { siteId: string }) {
   );
 }
 
-export default function SiteDetail({ site, match, placeLabel, onClose }: Props) {
+export default function SiteDetail({ site, match, placeLabel, route, onClose }: Props) {
+  const { saved, toggle } = useFavorites();
+  const isSaved = saved.has(site.id);
   const { latestCode } = useSiteNotes(site.id);
   // Keep the card above the iPhone home indicator / Android gesture bar.
   const insets = useSafeAreaInsets();
@@ -154,6 +160,16 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
               {site.name === site.address ? cityLabel(site) : `${site.address}, ${cityLabel(site)}`}
             </Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isSaved ? "Remove from saved sites" : "Save this site"}
+            accessibilityState={{ selected: isSaved }}
+            onPress={() => toggle(site.id)}
+            hitSlop={12}
+            style={styles.close}
+          >
+            <Text style={[styles.closeText, isSaved && { color: COLORS.place }]}>{isSaved ? "Saved" : "Save"}</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Close site details" onPress={onClose} hitSlop={12} style={styles.close}>
             <Text style={styles.closeText}>Close</Text>
           </Pressable>
@@ -181,15 +197,30 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
           <NotesSection siteId={site.id} />
         </ScrollView>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Directions to ${site.name}`}
-          accessibilityHint="Opens your maps app"
-          style={styles.button}
-          onPress={() => openDirections(site.lat, site.lng, `${site.name}, ${cityLabel(site)}`)}
-        >
-          <Text style={styles.buttonText}>Directions</Text>
-        </Pressable>
+        <View style={styles.buttons}>
+          {route ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Directions to ${route.to.label} with a stop at ${site.name}`}
+              accessibilityHint="Opens Google Maps with this charger as a stop on your route"
+              style={[styles.button, { flex: 1 }]}
+              onPress={() => openStopover(route.from, site, route.to)}
+            >
+              <Text style={styles.buttonText}>Add as stop</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Directions to ${site.name}`}
+            accessibilityHint="Opens your maps app"
+            style={[styles.button, { flex: 1 }, route ? styles.buttonSecondary : null]}
+            onPress={() => openDirections(site.lat, site.lng, `${site.name}, ${cityLabel(site)}`)}
+          >
+            <Text style={[styles.buttonText, route ? styles.buttonSecondaryText : null]}>
+              {route ? "Go here only" : "Directions"}
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -262,7 +293,7 @@ const styles = StyleSheet.create({
   kindBtn: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6 },
   kindBtnActive: { backgroundColor: COLORS.text },
   kindText: { fontSize: 13, fontWeight: "600", color: COLORS.muted },
-  kindTextActive: { color: "#FFFFFF" },
+  kindTextActive: { color: COLORS.onText },
   input: {
     flex: 1,
     minWidth: 0,
@@ -275,12 +306,15 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   addBtn: { backgroundColor: COLORS.text, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14 },
-  addText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
+  addText: { color: COLORS.onText, fontSize: 14, fontWeight: "700" },
   button: {
     backgroundColor: COLORS.text,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: "center",
   },
-  buttonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  buttonText: { color: COLORS.onText, fontSize: 15, fontWeight: "700" },
+  buttons: { flexDirection: "row", gap: 8 },
+  buttonSecondary: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
+  buttonSecondaryText: { color: COLORS.text },
 });

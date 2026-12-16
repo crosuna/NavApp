@@ -1,7 +1,9 @@
 // Settings kept between launches, on this device only: charger type, place choice,
-// route corridor width and recent typed place searches.
+// route corridor width, recent typed place searches, charger filters and the car's range.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NetworkFilter } from "./data";
+import { Filters, NO_FILTERS, readFilters } from "./filters";
+import { MAX_RANGE_MI, MIN_RANGE_MI } from "./range";
 import { PoiChoice, PRESETS } from "./poi";
 
 const STORAGE_KEY = "navapp.prefs.v1";
@@ -12,6 +14,8 @@ export type Prefs = {
   choice: PoiChoice | null;
   corridorMi: 1 | 2 | 5;
   recent: string[];
+  filters?: Filters;
+  rangeMi?: number | null;
 };
 
 type Stored = {
@@ -19,6 +23,8 @@ type Stored = {
   choice?: { preset: string } | { custom: string } | null;
   corridorMi?: number;
   recent?: unknown;
+  filters?: unknown;
+  rangeMi?: unknown;
 };
 
 export async function loadPrefs(): Promise<Partial<Prefs>> {
@@ -40,6 +46,10 @@ export async function loadPrefs(): Promise<Partial<Prefs>> {
     if (Array.isArray(s.recent)) {
       out.recent = s.recent.filter((t): t is string => typeof t === "string").slice(0, MAX_RECENT);
     }
+    if (s.filters !== undefined) out.filters = readFilters(s.filters);
+    if (typeof s.rangeMi === "number" && s.rangeMi >= MIN_RANGE_MI && s.rangeMi <= MAX_RANGE_MI) {
+      out.rangeMi = s.rangeMi;
+    }
     return out;
   } catch {
     return {};
@@ -56,6 +66,8 @@ export function savePrefs(p: Prefs): void {
         : { custom: p.choice.text },
     corridorMi: p.corridorMi,
     recent: p.recent.slice(0, MAX_RECENT),
+    filters: p.filters ?? NO_FILTERS,
+    rangeMi: p.rangeMi ?? undefined,
   };
   AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stored)).catch(() => {});
 }

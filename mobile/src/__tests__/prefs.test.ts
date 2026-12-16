@@ -60,3 +60,22 @@ describe("savePrefs / loadPrefs", () => {
     expect(await loadPrefs()).toEqual({});
   });
 });
+
+describe("filters and range in saved settings", () => {
+  beforeEach(() => AsyncStorage.clear());
+
+  it("keeps filters and the car range between launches", async () => {
+    savePrefs({
+      network: "all",
+      choice: null,
+      corridorMi: 2,
+      recent: [],
+      filters: { plugs: ["ccs"], minStalls: 4, savedOnly: false },
+      rangeMi: 240,
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    const p = await loadPrefs();
+    expect(p.filters).toEqual({ plugs: ["ccs"], minStalls: 4, savedOnly: false });
+    expect(p.rangeMi).toBe(240);
+  });
+});

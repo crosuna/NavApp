@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import CrashScreen from "./src/components/CrashScreen";
+import FilterPanel from "./src/components/FilterPanel";
 import { installErrorLogging } from "./src/errorLog";
 import PlacePicker from "./src/components/PlacePicker";
 import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
@@ -24,11 +25,14 @@ import {
   Bbox,
   Charger,
   COLORS,
+  DARK_MODE,
   data,
   filterNetwork,
   NetworkFilter,
   searchChargers,
 } from "./src/data";
+import { FavoritesProvider, useFavorites } from "./src/favorites";
+import { applyFilters, Filters, filtersSummary, isFiltering, NO_FILTERS } from "./src/filters";
 import { NotesProvider } from "./src/notes";
 import { isOffline, OFFLINE_RETRY_MS } from "./src/offline";
 import { addRecent, loadPrefs, savePrefs } from "./src/prefs";
@@ -99,7 +103,7 @@ function LegendDot({ color, label, square }: { color: string; label: string; squ
         style={[
           styles.legendDot,
           square
-            ? { backgroundColor: "#FFFFFF", borderColor: color, borderRadius: 3, borderWidth: 3 }
+            ? { backgroundColor: COLORS.card, borderColor: color, borderRadius: 3, borderWidth: 3 }
             : { backgroundColor: color },
         ]}
       />
@@ -146,6 +150,10 @@ function AppBody() {
   const [routeBusy, setRouteBusy] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [corridorMi, setCorridorMi] = useState<CorridorMiles>(2);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [rangeMi, setRangeMi] = useState<number | null>(null);
+  const { saved } = useFavorites();
   // On a phone the full header can take half the screen; collapsed, it is one summary line.
   const [collapsed, setCollapsed] = useState(false);
 
@@ -191,13 +199,15 @@ function AppBody() {
       if (p.corridorMi) setCorridorMi(p.corridorMi);
       if (p.recent) setRecent(p.recent);
       if (p.choice !== undefined) setChoice(p.choice);
+      if (p.filters) setFilters(p.filters);
+      if (p.rangeMi) setRangeMi(p.rangeMi);
       setPrefsLoaded(true);
     });
   }, []);
 
   useEffect(() => {
-    if (prefsLoaded) savePrefs({ network, choice, corridorMi, recent });
-  }, [prefsLoaded, network, choice, corridorMi, recent]);
+    if (prefsLoaded) savePrefs({ network, choice, corridorMi, recent, filters, rangeMi });
+  }, [prefsLoaded, network, choice, corridorMi, recent, filters, rangeMi]);
 
   const placeLabel = choice ? choiceLabel(choice) : null;
 
@@ -310,8 +320,8 @@ function AppBody() {
   // ---------- Chargers shown ----------
 
   const base = useMemo(
-    () => searchChargers(filterNetwork(data.chargers, network), query),
-    [network, query]
+    () => searchChargers(applyFilters(filterNetwork(data.chargers, network), filters, saved), query),
+    [network, query, filters, saved]
   );
   const hitsAll = useMemo(
     () => routes.map((r) => corridor(base, r.line, corridorMi * 1609.344)),
@@ -404,7 +414,9 @@ function AppBody() {
     setSelectedId(null);
   };
 
-  const networkCount = (n: NetworkFilter) => filterNetwork(data.chargers, n).length.toLocaleString();
+  // Counts in the Tesla / All fast labels follow the filters.
+  const networkCount = (n: NetworkFilter) =>
+    applyFilters(filterNetwork(data.chargers, n), filters, saved).length.toLocaleString();
 
   const summary = [
     placeLabel ? `Next to ${placeLabel}` : "Any place",
@@ -412,6 +424,7 @@ function AppBody() {
       ? `${route.from.label} to ${route.to.label}${routes.length > 1 ? ` (route ${"ABC"[routeIdx]})` : ""}, ${corridorMi} mi`
       : null,
     query ? `"${query}"` : null,
+    filtersSummary(filters) || null,
   ]
     .filter(Boolean)
     .join("  |  ");
@@ -512,7 +525,7 @@ function AppBody() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <StatusBar style="dark" />
+      <StatusBar style={DARK_MODE ? "light" : "dark"} />
       <View style={styles.header}>
         <View style={styles.controls}>
           <Segmented
@@ -586,6 +599,17 @@ function AppBody() {
               ) : null}
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={`Filters${isFiltering(filters) ? `: ${filtersSummary(filters)}` : ""}`}
+                accessibilityState={{ expanded: filtersOpen }}
+                onPress={() => setFiltersOpen(!filtersOpen)}
+                style={[styles.routeBtn, (filtersOpen || isFiltering(filters)) && styles.routeBtnActive]}
+              >
+                <Text style={[styles.routeBtnText, (filtersOpen || isFiltering(filters)) && styles.routeBtnTextActive]}>
+                  Filters
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel="Route planner"
                 accessibilityState={{ expanded: routeOpen }}
                 onPress={() => (routeOpen ? closeRoute() : setRouteOpen(true))}
@@ -596,6 +620,16 @@ function AppBody() {
                 </Text>
               </Pressable>
             </View>
+            {filtersOpen ? (
+              <FilterPanel
+                filters={filters}
+                savedCount={saved.size}
+                onChange={(f) => {
+                  setFilters(f);
+                  setSelectedId(null);
+                }}
+              />
+            ) : null}
             {routeOpen ? (
               <RoutePanel
                 route={route}
@@ -603,6 +637,8 @@ function AppBody() {
                 error={routeError}
                 corridorMi={corridorMi}
                 onCorridorChange={setCorridorMi}
+                rangeMi={rangeMi}
+                onRangeChange={setRangeMi}
                 hitCount={hits?.length ?? 0}
                 matchCount={hits ? hits.filter((h) => matches.has(h.charger.id)).length : 0}
                 options={routeOptions}
@@ -669,8 +705,12 @@ function AppBody() {
               {filtering
                 ? `No chargers next to ${placeLabel}${route ? " along this route" : " here"}. Tap "Show all" to see every charger.`
                 : route
-                  ? `No chargers within ${corridorMi} mi of this route.`
-                  : `No chargers match "${query}".`}
+                  ? `No chargers within ${corridorMi} mi of this route${isFiltering(filters) ? " with these filters" : ""}.`
+                  : query
+                    ? `No chargers match "${query}"${isFiltering(filters) ? " with these filters" : ""}.`
+                    : filters.savedOnly && saved.size === 0
+                      ? "No saved sites yet. Open a charger and tap Save."
+                      : "No chargers match these filters."}
             </Text>
           </View>
         ) : null}
@@ -723,6 +763,7 @@ function AppBody() {
             site={selected}
             match={matches.get(selected.id)}
             placeLabel={placeLabel}
+            route={route}
             onClose={() => setSelectedId(null)}
           />
         ) : null}
@@ -738,7 +779,9 @@ export default function App() {
     <SafeAreaProvider>
       <CrashScreen>
         <NotesProvider>
-          <AppBody />
+          <FavoritesProvider>
+            <AppBody />
+          </FavoritesProvider>
         </NotesProvider>
       </CrashScreen>
     </SafeAreaProvider>
@@ -778,7 +821,7 @@ const styles = StyleSheet.create({
   segment: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6 },
   segmentActive: { backgroundColor: COLORS.text },
   segmentText: { fontSize: 13, fontWeight: "600", color: COLORS.muted },
-  segmentTextActive: { color: "#FFFFFF" },
+  segmentTextActive: { color: COLORS.onText },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   statusText: { fontSize: 13, color: COLORS.muted, marginTop: 6 },
   link: { fontSize: 13, fontWeight: "700", color: COLORS.place, marginTop: 6 },
@@ -819,7 +862,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 10,
     right: 10,
-    backgroundColor: "rgba(255,255,255,0.95)",
+    backgroundColor: COLORS.overlay,
     borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 10,

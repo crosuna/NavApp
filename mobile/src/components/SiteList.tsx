@@ -1,6 +1,7 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Charger, cityLabel, COLORS, facilityLabel, formatDistance, stallsLabel } from "../data";
 import { siteSummary } from "../a11y";
+import { useFavorites } from "../favorites";
 import { useNotes } from "../notes";
 import { ChargerMatch } from "../poi";
 import { CorridorHit, formatMiles } from "../route";
@@ -16,6 +17,7 @@ type Props = {
 
 export default function SiteList({ chargers, matches, selectedId, onSelect, routeHits }: Props) {
   const { notes } = useNotes();
+  const { saved } = useFavorites();
   const withCode = new Set(notes.filter((n) => n.kind === "code").map((n) => n.siteId));
 
   return (
@@ -31,7 +33,7 @@ export default function SiteList({ chargers, matches, selectedId, onSelect, rout
         return (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={siteSummary(c, m, hit, withCode.has(c.id))}
+            accessibilityLabel={(saved.has(c.id) ? "Saved. " : "") + siteSummary(c, m, hit, withCode.has(c.id))}
             accessibilityHint="Opens details"
             accessibilityState={{ selected: c.id === selectedId }}
             onPress={() => onSelect(c)}
@@ -48,6 +50,7 @@ export default function SiteList({ chargers, matches, selectedId, onSelect, rout
                 <Text style={styles.name} numberOfLines={1}>
                   {c.name}
                 </Text>
+                {saved.has(c.id) ? <Text style={styles.saved}>Saved</Text> : null}
                 <Text style={styles.stalls}>{stallsLabel(c.stalls)}</Text>
               </View>
               <Text style={styles.sub} numberOfLines={1}>
@@ -89,6 +92,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   name: { flex: 1, fontSize: 16, fontWeight: "600", color: COLORS.text },
   stalls: { fontSize: 14, fontWeight: "600", color: COLORS.text },
+  saved: { fontSize: 12, fontWeight: "700", color: COLORS.place, alignSelf: "center" },
   sub: { fontSize: 13, color: COLORS.muted },
   match: { fontSize: 13, fontWeight: "600" },
   code: { color: COLORS.text, fontWeight: "600" },

@@ -5,8 +5,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView, { Marker, Polyline, Region } from "react-native-maps";
 import { siteSummary } from "../a11y";
-import { Bbox, COLORS, data, stallsLabel } from "../data";
+import { Bbox, COLORS, DARK_MODE, data, stallsLabel } from "../data";
 import { capMarkers, MapProps, markerColor } from "./mapTypes";
+
+// Google Maps (Android) dark style; Apple Maps (iPhone) has its own dark look.
+const DARK_MAP = [
+  { elementType: "geometry", stylers: [{ color: "#1d2026" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#9aa4b1" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#1d2026" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2e333b" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#3c4350" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0e1a2b" }] },
+  { featureType: "poi", elementType: "geometry", stylers: [{ color: "#22262d" }] },
+];
 
 // Hide place dots when zoomed far out (chargers are capped by capMarkers).
 const PLACES_MAX_LAT_DELTA = 1.2;
@@ -110,6 +121,8 @@ export default function SiteMap({
   return (
     <MapView
       ref={mapRef}
+      userInterfaceStyle={DARK_MODE ? "dark" : "light"}
+      customMapStyle={DARK_MODE ? DARK_MAP : undefined}
       style={StyleSheet.absoluteFill}
       initialRegion={initialRegion}
       onRegionChangeComplete={(r) => {
@@ -174,7 +187,7 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 3,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: COLORS.card,
     borderWidth: 3,
     borderColor: COLORS.place,
   },
