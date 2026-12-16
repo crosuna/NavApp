@@ -77,6 +77,16 @@ const OVERPASS_URLS = [
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 
+// A mirror that just failed (or could not be reached: some networks block one) goes to the
+// back of the line for a while, so each search doesn't first wait out its timeout.
+const MIRROR_REST_MS = 10 * 60 * 1000;
+const mirrorFailedAt = new Map<string, number>();
+
+export function overpassMirrors(now = Date.now()): string[] {
+  const resting = (u: string) => now - (mirrorFailedAt.get(u) ?? -Infinity) < MIRROR_REST_MS;
+  return [...OVERPASS_URLS.filter((u) => !resting(u)), ...OVERPASS_URLS.filter(resting)];
+}
+
 const HEADERS: Record<string, string> =
   Platform.OS === "web" ? {} : { "User-Agent": "NavApp-dev/0.1" };
 
@@ -393,12 +403,14 @@ async function overpassPois(
     .join("\n");
 
   let lastErr: unknown;
-  for (const url of OVERPASS_URLS) {
+  for (const url of overpassMirrors()) {
+    let asked = false;
     try {
-      return await overpassTurn(async () => {
+      const pois = await overpassTurn(async () => {
         throwIfAborted(signal);
         const left = deadline - Date.now();
         if (left < 5000) throw new Error("timed out");
+        asked = true;
         const query = `[out:json][timeout:${overpassTimeoutS(left)}];\n(\n${body}\n);\nout geom ${MAX_RESULTS};`;
         const res = await timedFetch(
           url,
@@ -419,9 +431,12 @@ async function overpassPois(
         }
         return parseOverpass(json, choiceLabel(choice));
       });
+      mirrorFailedAt.delete(url);
+      return pois;
     } catch (e) {
       throwIfAborted(signal);
       lastErr = e;
+      if (asked) mirrorFailedAt.set(url, Date.now());
       if (deadline - Date.now() < 5000) break;
     }
   }

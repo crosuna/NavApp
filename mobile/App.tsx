@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import CrashScreen from "./src/components/CrashScreen";
+import { installErrorLogging } from "./src/errorLog";
 import PlacePicker from "./src/components/PlacePicker";
 import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
 import SiteDetail from "./src/components/SiteDetail";
@@ -729,6 +730,8 @@ function AppBody() {
     </SafeAreaView>
   );
 }
+
+installErrorLogging();
 
 export default function App() {
   return (

@@ -2,38 +2,9 @@
 // network, so they never touch the real (free, rate-limited) services.
 jest.setTimeout(30000);
 
-type Reply = { status?: number; body?: unknown; fail?: boolean };
-type Route = (url: string, init?: RequestInit) => Reply;
+import { fakeFetch, loadPoi as load } from "./fakeNet";
 
 const SD = { kind: "bbox" as const, bbox: { south: 32.6, west: -117.3, north: 33.1, east: -116.9 } };
-
-function fakeFetch(route: Route) {
-  const calls: string[] = [];
-  const fn = jest.fn(async (url: string, init?: RequestInit) => {
-    calls.push(url);
-    const r = route(url, init);
-    if (r.fail) throw new TypeError("Failed to fetch");
-    const text = JSON.stringify(r.body ?? {});
-    return {
-      ok: (r.status ?? 200) < 400,
-      status: r.status ?? 200,
-      text: async () => text,
-      json: async () => JSON.parse(text),
-    } as Response;
-  });
-  (globalThis as any).fetch = fn;
-  return calls;
-}
-
-// A fresh copy of the modules per test: the "server is down" memory and the Nominatim
-// queue are module state. Load before faking fetch: loading Expo installs its own fetch.
-function load() {
-  let mod!: typeof import("../poi");
-  jest.isolateModules(() => {
-    mod = require("../poi");
-  });
-  return mod;
-}
 
 const nominatimRow = (over: Record<string, unknown>) => ({
   place_id: Math.floor(Math.random() * 1e9),
@@ -110,21 +81,19 @@ describe("typed place search", () => {
     const { getPois } = load();
     let inFlight = 0;
     let maxInFlight = 0;
-    const calls: string[] = [];
-    (globalThis as any).fetch = jest.fn(async (url: string) => {
-      calls.push(url);
+    const calls = fakeFetch(async (url) => {
       inFlight++;
       maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise((r) => setTimeout(r, 20));
       inFlight--;
       if (!url.includes("photon")) throw new Error(`unexpected ${url}`);
-      if (calls.length > 1) return { ok: false, status: 503 } as Response;
+      if (calls.length > 1) return { status: 503 };
       // A full page of 50: the area must be split into quarters.
       const features = Array.from({ length: 50 }, (_, i) => ({
         geometry: { coordinates: [-117.2 + i * 0.005, 32.7 + i * 0.005] },
         properties: { osm_type: "N", osm_id: i, osm_key: "amenity", osm_value: "fast_food", name: "McDonald's" },
       }));
-      return { ok: true, status: 200, json: async () => ({ features }) } as Response;
+      return { body: { features } };
     });
     const res = await getPois({ kind: "custom", text: "mcdonalds" }, SD);
     expect(res).toMatchObject({ source: "Photon", partial: true });
@@ -326,5 +295,29 @@ describe("live result cache", () => {
 
     await getPois({ kind: "custom", text: "Panera" }, SD);
     expect(calls).toHaveLength(2);
+  });
+});
+
+describe("Overpass mirrors", () => {
+  it("asks the other mirror first after one could not be reached", async () => {
+    const { getPois, PRESETS, overpassMirrors } = load();
+    const coffee = PRESETS.find((p) => p.id === "coffee")!;
+    const restaurant = PRESETS.find((p) => p.id === "restaurant")!;
+    const [main, mirror] = overpassMirrors();
+    const answer = { body: { elements: [{ type: "node", id: 1, lat: 32.75, lon: -117.15, tags: { name: "Bean" } }] } };
+    const calls = fakeFetch((url) => (url === main ? { fail: true } : answer));
+
+    const first = await getPois({ kind: "preset", preset: coffee }, SD);
+    expect(first.source).toBe("Overpass");
+    expect(calls).toEqual([main, mirror]);
+
+    // The unreachable one goes to the back of the line for a while.
+    expect(overpassMirrors()).toEqual([mirror, main]);
+    calls.length = 0;
+    await getPois({ kind: "preset", preset: restaurant }, SD);
+    expect(calls).toEqual([mirror]);
+
+    // After ten minutes it is tried first again.
+    expect(overpassMirrors(Date.now() + 11 * 60 * 1000)).toEqual([main, mirror]);
   });
 });

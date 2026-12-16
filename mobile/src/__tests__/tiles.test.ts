@@ -1,6 +1,7 @@
 // Photon area splitting (search boxes, quarters, caps) and the native map's marker cap.
 import { capMarkers } from "../components/mapTypes";
 import { quarters, searchTiles } from "../poi";
+import { fakeFetch, loadPoi as load } from "./fakeNet";
 
 const LA = { south: 33.8, west: -118.5, north: 34.2, east: -118.0 };
 
@@ -44,14 +45,6 @@ describe("Photon caps", () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  function load() {
-    let mod!: typeof import("../poi");
-    jest.isolateModules(() => {
-      mod = require("../poi");
-    });
-    return mod;
-  }
-
   const full = Array.from({ length: 50 }, (_, i) => ({
     geometry: { coordinates: [-118.25 + i * 0.002, 34.0 + i * 0.002] },
     properties: { osm_type: "N", osm_id: i, osm_key: "amenity", osm_value: "fast_food", name: "McDonald's" },
@@ -59,14 +52,10 @@ describe("Photon caps", () => {
 
   // `answer` gets the request's box and returns Photon's features for it.
   function fakePhoton(answer: (b: { west: number; south: number; east: number; north: number }) => unknown[]) {
-    const calls: string[] = [];
-    (globalThis as any).fetch = jest.fn(async (url: string) => {
-      calls.push(url);
+    return fakeFetch((url) => {
       const [west, south, east, north] = new URL(url).searchParams.get("bbox")!.split(",").map(Number);
-      const features = answer({ west, south, east, north });
-      return { ok: true, status: 200, json: async () => ({ features }) } as Response;
+      return { body: { features: answer({ west, south, east, north }) } };
     });
-    return calls;
   }
 
   async function run<T>(p: Promise<T>): Promise<T> {

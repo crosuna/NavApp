@@ -1,6 +1,7 @@
 import { siteSummary } from "../a11y";
 import { Charger } from "../data";
 import { isNetworkError, isOffline, OfflineError } from "../offline";
+import { fakeFetch, loadRoute } from "./fakeNet";
 
 describe("isNetworkError", () => {
   it("knows each platform's wording for an unreachable server", () => {
@@ -36,19 +37,9 @@ describe("route planning without a connection", () => {
     globalThis.fetch = realFetch;
   });
 
-  function load() {
-    let mod!: typeof import("../route");
-    jest.isolateModules(() => {
-      mod = require("../route");
-    });
-    return mod;
-  }
-
   it("says there is no connection when the place or route server can't be reached", async () => {
-    const { resolvePlace, getRoutes } = load();
-    (globalThis as any).fetch = jest.fn(async () => {
-      throw new TypeError("Network request failed");
-    });
+    const { resolvePlace, getRoutes } = loadRoute();
+    fakeFetch(() => ({ fail: true }));
     await expect(resolvePlace("Oceanside")).rejects.toMatchObject({ name: "OfflineError" });
     const p = { lat: 33.2, lng: -117.4, label: "A" };
     await expect(getRoutes(p, p)).rejects.toThrow(/No internet connection/);
