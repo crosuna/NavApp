@@ -83,6 +83,11 @@ export default function RoutePanel({
             return (
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={
+                  `Route ${"ABC"[i]}${extra > 0 ? `, ${extra} minutes longer` : ", fastest"}. ` +
+                  `${placeLabel ? `${o.matchCount} chargers next to ${placeLabel}` : `${o.hitCount} chargers`}. ` +
+                  `Longest gap ${formatMiles(o.maxGapM)}.`
+                }
                 accessibilityState={{ selected: on }}
                 key={i}
                 onPress={() => onSelectRoute(i)}
@@ -110,11 +115,12 @@ export default function RoutePanel({
               value={from}
               onChangeText={setFrom}
               placeholder="From (e.g. Oceanside)"
+              accessibilityLabel="Route start"
               placeholderTextColor={COLORS.muted}
               style={[styles.input, { flex: 1 }, from === MY_LOCATION && styles.inputMine]}
               autoCorrect={false}
             />
-            <Pressable accessibilityRole="button" onPress={() => setFrom(MY_LOCATION)} hitSlop={6} style={styles.mine}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Start from my location" onPress={() => setFrom(MY_LOCATION)} hitSlop={6} style={styles.mine}>
               <Text style={styles.mineText}>My location</Text>
             </Pressable>
           </View>
@@ -123,6 +129,7 @@ export default function RoutePanel({
             onChangeText={setTo}
             onSubmitEditing={() => canGo && onPlan(from, to)}
             placeholder="To (e.g. Chula Vista)"
+            accessibilityLabel="Route destination"
             placeholderTextColor={COLORS.muted}
             style={styles.input}
             autoCorrect={false}
@@ -137,6 +144,7 @@ export default function RoutePanel({
           {CORRIDOR_OPTIONS.map((mi) => (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={`Chargers within ${mi} ${mi === 1 ? "mile" : "miles"} of the route`}
               accessibilityState={{ selected: corridorMi === mi }}
               key={mi}
               onPress={() => onCorridorChange(mi)}
@@ -166,7 +174,11 @@ export default function RoutePanel({
         )}
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

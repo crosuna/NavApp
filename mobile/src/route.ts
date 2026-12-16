@@ -7,6 +7,9 @@ import * as Location from "expo-location";
 import { Platform } from "react-native";
 import { Charger, data } from "./data";
 import { nominatimSearch } from "./nominatim";
+import { isNetworkError, OfflineError } from "./offline";
+
+export const OFFLINE_ROUTE = "No internet connection. Planning a route needs a connection.";
 
 export type LatLng = { lat: number; lng: number };
 export type Place = LatLng & { label: string };
@@ -89,6 +92,7 @@ export async function geocode(query: string): Promise<Place> {
       bounded: "1",
     });
   } catch (e) {
+    if (isNetworkError(e)) throw new OfflineError(OFFLINE_ROUTE);
     throw new Error(`Place lookup failed: ${e instanceof Error ? e.message : "network error"}`);
   }
   if (!json.length) throw new Error(`No place found for "${q}" in the ${data.region.name} area`);
@@ -106,7 +110,13 @@ export async function getRoutes(from: Place, to: Place): Promise<RouteResult[]> 
   const url =
     `https://router.project-osrm.org/route/v1/driving/` +
     `${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&alternatives=3`;
-  const res = await fetch(url, { headers: HEADERS });
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: HEADERS });
+  } catch (e) {
+    if (isNetworkError(e)) throw new OfflineError(OFFLINE_ROUTE);
+    throw e;
+  }
   if (!res.ok) throw new Error(`Routing failed (${res.status})`);
   const json = await res.json();
   const routes: any[] = json.routes ?? [];

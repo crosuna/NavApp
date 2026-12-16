@@ -1,6 +1,17 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  AppState,
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import PlacePicker from "./src/components/PlacePicker";
 import RoutePanel, { CorridorMiles } from "./src/components/RoutePanel";
@@ -17,6 +28,7 @@ import {
   searchChargers,
 } from "./src/data";
 import { NotesProvider } from "./src/notes";
+import { isOffline, OFFLINE_RETRY_MS } from "./src/offline";
 import { addRecent, loadPrefs, savePrefs } from "./src/prefs";
 import { canSearchLive, LastSearch, onViewChange, showSearchHere } from "./src/searchArea";
 import {
@@ -46,7 +58,7 @@ type PlaceState =
   | { status: "idle" }
   | { status: "zoom" }
   | { status: "loading" }
-  | { status: "error"; error: string }
+  | { status: "error"; error: string; offline: boolean }
   | { status: "done"; pois: Poi[]; searched: Bbox | null; partial: boolean };
 
 function Segmented<T extends string>({
@@ -54,7 +66,7 @@ function Segmented<T extends string>({
   value,
   onChange,
 }: {
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; a11y?: string }[];
   value: T;
   onChange: (v: T) => void;
 }) {
@@ -63,6 +75,7 @@ function Segmented<T extends string>({
       {options.map((o) => (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={o.a11y}
           accessibilityState={{ selected: value === o.value }}
           key={o.value}
           onPress={() => onChange(o.value)}
@@ -156,7 +169,9 @@ function AppBody() {
       // The map animation takes under a second; check again once it is surely over.
       setTimeout(() => setSettleTick((n) => n + 1), 1500);
     } catch (e) {
-      setLocateError(e instanceof Error ? e.message : "Could not get your location");
+      const msg = e instanceof Error ? e.message : "Could not get your location";
+      setLocateError(msg);
+      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(msg);
       setTimeout(() => setLocateError(null), 5000);
     } finally {
       setLocating(false);
@@ -186,15 +201,27 @@ function AppBody() {
 
   // ---------- Place lookup ----------
 
+  // Automatic retries so far while offline (see OFFLINE_RETRY_MS).
+  const offlineTries = useRef(0);
+
   const runLookup = async (c: PoiChoice, area: SearchArea, searched: Bbox | null) => {
     const id = ++lookupId.current;
     setPlace({ status: "loading" });
     try {
       const { pois, partial } = await getPois(c, area);
-      if (id === lookupId.current) setPlace({ status: "done", pois, searched, partial });
+      if (id === lookupId.current) {
+        offlineTries.current = 0;
+        setPlace({ status: "done", pois, searched, partial });
+      }
     } catch (e) {
       if (id === lookupId.current) {
-        setPlace({ status: "error", error: e instanceof Error ? e.message : "Place lookup failed" });
+        const offline = isOffline(e);
+        if (!offline) offlineTries.current = 0;
+        setPlace({
+          status: "error",
+          error: e instanceof Error ? e.message : "Place lookup failed",
+          offline,
+        });
       }
     }
   };
@@ -215,6 +242,33 @@ function AppBody() {
       setPlace({ status: "zoom" });
     }
   };
+
+  // No connection: try again on a timer that backs off, when the app comes back to the
+  // front, and (web) when the browser reports it is online again.
+  const lookupLatest = useRef(lookupHere);
+  lookupLatest.current = lookupHere;
+  useEffect(() => {
+    if (place.status !== "error" || !place.offline) return;
+    const retry = () => lookupLatest.current();
+    const n = offlineTries.current;
+    const timer =
+      n < OFFLINE_RETRY_MS.length
+        ? setTimeout(() => {
+            offlineTries.current = n + 1;
+            retry();
+          }, OFFLINE_RETRY_MS[n])
+        : null;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") retry();
+    });
+    const web = Platform.OS === "web" && typeof window !== "undefined";
+    if (web) window.addEventListener("online", retry);
+    return () => {
+      if (timer) clearTimeout(timer);
+      sub.remove();
+      if (web) window.removeEventListener("online", retry);
+    };
+  }, [place]);
 
   // New place choice or new route: look up again.
   useEffect(() => {
@@ -362,6 +416,23 @@ function AppBody() {
 
   // ---------- Status line for the place search ----------
 
+  // What the status line says once a lookup ends, also spoken by VoiceOver (TalkBack reads
+  // the status row itself, a live region).
+  const doneCount = place.status === "done" ? inScope.filter((c) => matches.has(c.id)).length : 0;
+  const doneText =
+    place.status === "done"
+      ? `${doneCount} ${doneCount === 1 ? "charger" : "chargers"} next to ${placeLabel}` +
+        `${route ? " along the route" : liveChoice ? " in the searched area" : ""}.` +
+        (place.partial
+          ? ` The search was cut short, so some places may be missing.${route ? "" : " Zoom in and search again for more."}`
+          : "")
+      : "";
+  const spoken =
+    place.status === "done" ? doneText : place.status === "error" ? place.error : place.status === "zoom" ? `Zoom in on the map to look up ${placeLabel}.` : "";
+  useEffect(() => {
+    if (Platform.OS === "ios" && spoken) AccessibilityInfo.announceForAccessibility(spoken);
+  }, [place]);
+
   const statusLine = (() => {
     if (!choice) {
       return (
@@ -390,30 +461,45 @@ function AppBody() {
     if (place.status === "error") {
       return (
         <View style={styles.statusRow}>
-          <Text style={[styles.statusText, { color: COLORS.error, flex: 1 }]}>{place.error}</Text>
-          <Pressable accessibilityRole="button" onPress={() => lookupHere()} hitSlop={8}>
+          <Text style={[styles.statusText, { color: place.offline ? COLORS.text : COLORS.error, flex: 1 }]}>
+            {place.error}
+            {place.offline && offlineTries.current < OFFLINE_RETRY_MS.length ? " Trying again shortly." : ""}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Retry looking up ${placeLabel}`}
+            onPress={() => lookupHere()}
+            hitSlop={8}
+          >
             <Text style={styles.link}>Retry</Text>
           </Pressable>
         </View>
       );
     }
     if (place.status === "done") {
-      const n = inScope.filter((c) => matches.has(c.id)).length;
       return (
         <View style={styles.statusRow}>
           <Text style={[styles.statusText, { flex: 1 }]} numberOfLines={2}>
-            {n} {n === 1 ? "charger" : "chargers"} next to {placeLabel}
-            {route ? " along the route" : choiceIsLive(choice) ? " in the searched area" : ""}.
-            {place.partial
-              ? ` The search was cut short, so some places may be missing.${route ? "" : " Zoom in and search again for more."}`
-              : ""}
+            {doneText}
           </Text>
           {canSearchHere ? (
-            <Pressable accessibilityRole="button" onPress={() => lookupHere()} hitSlop={8}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Search this area for ${placeLabel}`}
+              onPress={() => lookupHere()}
+              hitSlop={8}
+            >
               <Text style={styles.link}>Search this area</Text>
             </Pressable>
           ) : null}
-          <Pressable accessibilityRole="button" onPress={() => setOnlyMatched(!onlyMatched)} hitSlop={8}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              onlyMatched ? "Show all chargers" : `Show only chargers next to ${placeLabel}`
+            }
+            onPress={() => setOnlyMatched(!onlyMatched)}
+            hitSlop={8}
+          >
             <Text style={styles.link}>{onlyMatched ? "Show all" : "Only these"}</Text>
           </Pressable>
         </View>
@@ -429,8 +515,16 @@ function AppBody() {
         <View style={styles.controls}>
           <Segmented
             options={[
-              { value: "tesla", label: `Tesla ${networkCount("tesla")}` },
-              { value: "all", label: `All fast ${networkCount("all")}` },
+              {
+                value: "tesla",
+                label: `Tesla ${networkCount("tesla")}`,
+                a11y: `Tesla Superchargers only, ${networkCount("tesla")} sites`,
+              },
+              {
+                value: "all",
+                label: `All fast ${networkCount("all")}`,
+                a11y: `All fast chargers, ${networkCount("all")} sites`,
+              },
             ]}
             value={network}
             onChange={(n) => {
@@ -441,8 +535,8 @@ function AppBody() {
           <View style={{ flex: 1 }} />
           <Segmented
             options={[
-              { value: "map", label: "Map" },
-              { value: "list", label: "List" },
+              { value: "map", label: "Map", a11y: "Map view" },
+              { value: "list", label: "List", a11y: "List view" },
             ]}
             value={screen}
             onChange={setScreen}
@@ -477,18 +571,20 @@ function AppBody() {
                   setSelectedId(null);
                 }}
                 placeholder="Filter chargers: name, network, city, zip"
+                accessibilityLabel="Filter chargers by name, network, city or zip"
                 placeholderTextColor={COLORS.muted}
                 style={styles.search}
                 autoCorrect={false}
                 clearButtonMode="while-editing"
               />
               {query ? (
-                <Pressable accessibilityRole="button" onPress={() => setQuery("")} hitSlop={8}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Clear filter" onPress={() => setQuery("")} hitSlop={8}>
                   <Text style={styles.clear}>Clear</Text>
                 </Pressable>
               ) : null}
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel="Route planner"
                 accessibilityState={{ expanded: routeOpen }}
                 onPress={() => (routeOpen ? closeRoute() : setRouteOpen(true))}
                 style={[styles.routeBtn, routeOpen && styles.routeBtnActive]}
@@ -524,10 +620,10 @@ function AppBody() {
             ) : null}
           </>
         )}
-        <View style={styles.statusWrap}>
+        <View style={styles.statusWrap} accessibilityLiveRegion="polite">
           <View style={{ flex: 1 }}>{statusLine}</View>
           {!collapsed ? (
-            <Pressable accessibilityRole="button" onPress={() => setCollapsed(true)} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Hide search options" onPress={() => setCollapsed(true)} hitSlop={8}>
               <Text style={[styles.link, styles.hideLink]}>Hide</Text>
             </Pressable>
           ) : null}
@@ -597,8 +693,20 @@ function AppBody() {
 
         {screen === "map" && !selected ? (
           <View style={[styles.locateWrap, { bottom: 28 + insets.bottom }]} pointerEvents="box-none">
-            {locateError ? <Text style={styles.locateError}>{locateError}</Text> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Near me: center the map on my location" onPress={locateMe} disabled={locating} style={styles.locateBtn} hitSlop={6}>
+            {locateError ? (
+              <Text style={styles.locateError} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+                {locateError}
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Near me: center the map on my location"
+              accessibilityState={{ busy: locating, disabled: locating }}
+              onPress={locateMe}
+              disabled={locating}
+              style={styles.locateBtn}
+              hitSlop={6}
+            >
               {locating ? (
                 <ActivityIndicator size="small" color={COLORS.route} />
               ) : (

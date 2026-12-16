@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView, { Marker, Polyline, Region } from "react-native-maps";
+import { siteSummary } from "../a11y";
 import { Bbox, COLORS, data, stallsLabel } from "../data";
 import { capMarkers, MapProps, markerColor } from "./mapTypes";
 
@@ -143,6 +144,7 @@ export default function SiteMap({
           key={p.id}
           coordinate={{ latitude: p.lat, longitude: p.lng }}
           title={p.name}
+          accessibilityLabel={`Place: ${p.name}`}
           anchor={{ x: 0.5, y: 0.5 }}
           tracksViewChanges={trackPlaces}
         >
@@ -158,6 +160,7 @@ export default function SiteMap({
             title={c.name}
             description={`${c.network} - ${stallsLabel(c.stalls, "fast")}${m ? ` - next to ${m.poi.name}` : ""}`}
             pinColor={markerColor(m)}
+            accessibilityLabel={siteSummary(c, m)}
             onPress={() => onSelect(c)}
           />
         );

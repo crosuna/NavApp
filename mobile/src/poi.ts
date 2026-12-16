@@ -9,6 +9,7 @@ import bundledRaw from "../data/places.json";
 import presetsRaw from "../data/place-presets.json";
 import { Bbox, Charger, inBbox } from "./data";
 import { nominatimSearch } from "./nominatim";
+import { isNetworkError, OfflineError } from "./offline";
 import { abortError, exclusive, pacer, throwIfAborted, timedFetch } from "./pace";
 import { distanceToLine, LatLng } from "./route";
 
@@ -550,6 +551,9 @@ type Attempt = {
   budgetMs?: number;
 };
 
+export const OFFLINE_PLACES =
+  "No internet connection. Chargers still show, but looking up places needs a connection.";
+
 function friendly(e: unknown): string {
   if (e instanceof Error) {
     if (e.name === "AbortError" || /timed out/i.test(e.message)) return "timed out";
@@ -671,6 +675,8 @@ async function liveLookup(choice: PoiChoice, area: SearchArea, signal: AbortSign
 
   const deadline = now + LIVE_TIMEOUT_MS;
   let lastErr: unknown;
+  let tried = 0;
+  let unreachable = 0; // failed without reaching the server at all
   for (const a of order) {
     if (deadline - Date.now() < 3000) break;
     const d = a.budgetMs ? Math.min(deadline, Date.now() + a.budgetMs) : deadline;
@@ -683,8 +689,15 @@ async function liveLookup(choice: PoiChoice, area: SearchArea, signal: AbortSign
       // Cancelled by a newer lookup: stop, and don't count it against the server.
       if (signal.aborted) throw abortError();
       lastErr = e;
+      tried++;
+      if (isNetworkError(e)) unreachable++;
       downUntil.set(a.name, Date.now() + DOWN_MS);
     }
+  }
+  if (tried > 0 && unreachable === tried) {
+    // Nothing was reached: no connection. Not the servers' fault, so don't rest them.
+    for (const a of order) downUntil.delete(a.name);
+    throw new OfflineError(OFFLINE_PLACES);
   }
   throw new Error(
     `Place lookup failed: ${friendly(lastErr)}. The free OpenStreetMap servers may be busy; try again.`

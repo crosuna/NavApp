@@ -1,5 +1,6 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Charger, cityLabel, COLORS, facilityLabel, formatDistance, stallsLabel } from "../data";
+import { siteSummary } from "../a11y";
 import { useNotes } from "../notes";
 import { ChargerMatch } from "../poi";
 import { CorridorHit, formatMiles } from "../route";
@@ -30,6 +31,8 @@ export default function SiteList({ chargers, matches, selectedId, onSelect, rout
         return (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={siteSummary(c, m, hit, withCode.has(c.id))}
+            accessibilityHint="Opens details"
             accessibilityState={{ selected: c.id === selectedId }}
             onPress={() => onSelect(c)}
             style={[styles.row, c.id === selectedId && styles.rowSelected]}

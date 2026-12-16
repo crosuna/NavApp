@@ -45,8 +45,19 @@ export default function PlacePicker({ choice, onChange, recent = [], onForgetRec
   const chip = (id: string, label: string, onPress: () => void, onLongPress?: () => void) => (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={
+        id === "none"
+          ? "Anything: chargers without a place filter"
+          : id === "custom" && label === "Other..."
+            ? "Other: type a place name"
+            : undefined
+      }
       accessibilityState={{ selected: activeId === id }}
-      accessibilityHint={onLongPress ? "Long-press to remove from recent searches" : undefined}
+      accessibilityHint={
+        id === "none" || id === "custom" && label === "Other..."
+          ? undefined
+          : `Shows chargers next to ${label}${onLongPress ? ". Long-press to remove from recent searches" : ""}`
+      }
       key={id}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -109,6 +120,7 @@ export default function PlacePicker({ choice, onChange, recent = [], onForgetRec
             onChangeText={setText}
             onSubmitEditing={submitOther}
             placeholder="Any brand or name, e.g. Best Buy"
+            accessibilityLabel="Place to look for, any brand or name"
             placeholderTextColor={COLORS.muted}
             style={styles.input}
             autoCorrect={false}
@@ -117,6 +129,7 @@ export default function PlacePicker({ choice, onChange, recent = [], onForgetRec
           />
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Find chargers next to this place"
             accessibilityState={{ disabled: text.trim().length < 2 }}
             onPress={submitOther}
             disabled={text.trim().length < 2}

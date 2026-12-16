@@ -159,11 +159,44 @@ describe("category search", () => {
 
   it("reports a clear error when every server fails", async () => {
     const { getPois, PRESETS } = load();
+    // Overpass refuses the connection (as from a blocked network), Nominatim is busy.
+    fakeFetch((url) => (url.includes("interpreter") ? { fail: true } : { status: 503 }));
+    const coffee = PRESETS.find((p) => p.id === "coffee")!;
+    const err = await getPois({ kind: "preset", preset: coffee }, SD).catch((e) => e);
+    expect(err.name).not.toBe("OfflineError");
+    expect(err.message).toMatch(/Place lookup failed: search server busy \(503\)/);
+  });
+});
+
+describe("no connection", () => {
+  it("says so when no server can be reached, and does not hold it against them", async () => {
+    const { getPois, PRESETS } = load();
     fakeFetch(() => ({ fail: true }));
     const coffee = PRESETS.find((p) => p.id === "coffee")!;
-    await expect(getPois({ kind: "preset", preset: coffee }, SD)).rejects.toThrow(
-      /Place lookup failed: could not reach the server/
-    );
+    const err = await getPois({ kind: "preset", preset: coffee }, SD).catch((e) => e);
+    expect(err.name).toBe("OfflineError");
+    expect(err.message).toMatch(/No internet connection/);
+
+    // Back online: the first server is asked again, not skipped as "down".
+    const calls = fakeFetch((url) => {
+      if (url.includes("interpreter")) return { body: { elements: [] } };
+      throw new Error(`unexpected ${url}`);
+    });
+    const res = await getPois({ kind: "preset", preset: coffee }, SD);
+    expect(res.source).toBe("Overpass");
+    expect(calls[0]).toContain("interpreter");
+  });
+
+  it("is the same for a typed name, and not when one server answers", async () => {
+    const { getPois } = load();
+    fakeFetch(() => ({ fail: true }));
+    const err = await getPois({ kind: "custom", text: "Sprouts" }, SD).catch((e) => e);
+    expect(err.name).toBe("OfflineError");
+
+    // Photon unreachable but Nominatim answers: a normal (empty) result.
+    fakeFetch((url) => (url.includes("photon") ? { fail: true } : { body: [] }));
+    const res = await getPois({ kind: "custom", text: "Panera" }, SD);
+    expect(res.source).toBe("Nominatim");
   });
 });
 

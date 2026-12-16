@@ -76,7 +76,7 @@ function NotesSection({ siteId }: { siteId: string }) {
               <Text style={styles.noteText}>{n.text}</Text>
               <Text style={styles.noteDate}>{new Date(n.createdAt).toLocaleDateString()}</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Delete note" onPress={() => remove(n.id)} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${n.kind === "code" ? "code" : "tip"} ${n.text}`} onPress={() => remove(n.id)} hitSlop={8}>
               <Text style={styles.delete}>Delete</Text>
             </Pressable>
           </View>
@@ -88,6 +88,7 @@ function NotesSection({ siteId }: { siteId: string }) {
           {(["code", "tip"] as NoteKind[]).map((k) => (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={k === "code" ? "Note type: access code" : "Note type: tip"}
               accessibilityState={{ selected: kind === k }}
               key={k}
               onPress={() => setKind(k)}
@@ -104,12 +105,14 @@ function NotesSection({ siteId }: { siteId: string }) {
           onChangeText={setText}
           onSubmitEditing={submit}
           placeholder={kind === "code" ? "Gate or garage code" : "Tip for this site"}
+          accessibilityLabel={kind === "code" ? "New access code for this site" : "New tip for this site"}
           placeholderTextColor={COLORS.muted}
           style={styles.input}
           returnKeyType="done"
         />
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={kind === "code" ? "Add code" : "Add tip"}
           accessibilityState={{ disabled: !text.trim() }}
           onPress={submit}
           style={[styles.addBtn, !text.trim() && { opacity: 0.4 }]}
@@ -180,6 +183,8 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
 
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={`Directions to ${site.name}`}
+          accessibilityHint="Opens your maps app"
           style={styles.button}
           onPress={() => openDirections(site.lat, site.lng, `${site.name}, ${cityLabel(site)}`)}
         >
