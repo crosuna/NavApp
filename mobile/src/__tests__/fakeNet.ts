@@ -35,6 +35,7 @@ export function fakeFetch(route: Route): string[] {
 export function loadPoi(): typeof import("../poi") {
   let mod!: typeof import("../poi");
   jest.isolateModules(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- a fresh copy per test
     mod = require("../poi");
   });
   return mod;
@@ -43,6 +44,7 @@ export function loadPoi(): typeof import("../poi") {
 export function loadRoute(): typeof import("../route") {
   let mod!: typeof import("../route");
   jest.isolateModules(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- a fresh copy per test
     mod = require("../route");
   });
   return mod;

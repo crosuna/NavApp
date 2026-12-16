@@ -14,6 +14,9 @@ import {
 } from "react-leaflet";
 import { Bbox, Charger, COLORS, DARK_MODE, data, stallsLabel } from "../data";
 
+import { LatLng } from "../route";
+import { MapProps, markerColor } from "./mapTypes";
+
 // Dark mode on web: the OpenStreetMap tiles are light only, so invert them.
 if (DARK_MODE && typeof document !== "undefined" && !document.getElementById("navapp-dark-tiles")) {
   const style = document.createElement("style");
@@ -21,8 +24,6 @@ if (DARK_MODE && typeof document !== "undefined" && !document.getElementById("na
   style.textContent = ".navapp-dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }";
   document.head.appendChild(style);
 }
-import { LatLng } from "../route";
-import { MapProps, markerColor } from "./mapTypes";
 
 // Place dots show from this zoom level in.
 const PLACES_MIN_ZOOM = 9;

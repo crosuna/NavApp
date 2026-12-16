@@ -64,7 +64,7 @@ type PlaceState =
   | { status: "idle" }
   | { status: "zoom" }
   | { status: "loading" }
-  | { status: "error"; error: string; offline: boolean }
+  | { status: "error"; error: string; offline: boolean; willRetry: boolean }
   | { status: "done"; pois: Poi[]; searched: Bbox | null; partial: boolean };
 
 function Segmented<T extends string>({
@@ -233,6 +233,7 @@ function AppBody() {
           status: "error",
           error: e instanceof Error ? e.message : "Place lookup failed",
           offline,
+          willRetry: offline && offlineTries.current < OFFLINE_RETRY_MS.length,
         });
       }
     }
@@ -258,7 +259,9 @@ function AppBody() {
   // No connection: try again on a timer that backs off, when the app comes back to the
   // front, and (web) when the browser reports it is online again.
   const lookupLatest = useRef(lookupHere);
-  lookupLatest.current = lookupHere;
+  useEffect(() => {
+    lookupLatest.current = lookupHere;
+  });
   useEffect(() => {
     if (place.status !== "error" || !place.offline) return;
     const retry = () => lookupLatest.current();
@@ -282,16 +285,22 @@ function AppBody() {
     };
   }, [place]);
 
-  // New place choice or new route: look up again.
+  // New place choice or new route: look up again. (Clearing the choice is handled where
+  // it happens, in pickPlace.)
   useEffect(() => {
-    if (!choice) {
+    // Starting a network lookup (which shows "loading" at once) is what this effect is for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (choice) lookupHere(choice);
+  }, [choice, routes, corridorMi]);
+
+  const pickPlace = (c: PoiChoice | null) => {
+    if (!c) {
       lookupId.current++;
       cancelPlaceLookup();
       setPlace({ status: "idle" });
-      return;
     }
-    lookupHere(choice);
-  }, [choice, routes, corridorMi]);
+    setChoice(c);
+  };
 
   // A live search that was waiting for the user to zoom in runs once they have; so does
   // one after "Near me" moved the map, if the new view is outside the last search.
@@ -478,7 +487,7 @@ function AppBody() {
         <View style={styles.statusRow}>
           <Text style={[styles.statusText, { color: place.offline ? COLORS.text : COLORS.error, flex: 1 }]}>
             {place.error}
-            {place.offline && offlineTries.current < OFFLINE_RETRY_MS.length ? " Trying again shortly." : ""}
+            {place.willRetry ? " Trying again shortly." : ""}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -572,7 +581,7 @@ function AppBody() {
               recent={recent}
               onForgetRecent={(t) => setRecent((list) => list.filter((x) => x !== t))}
               onChange={(c) => {
-                setChoice(c);
+                pickPlace(c);
                 setOnlyMatched(true);
                 setSelectedId(null);
                 if (c?.kind === "custom") setRecent((list) => addRecent(list, c.text));

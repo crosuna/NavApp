@@ -1,4 +1,6 @@
 // The app with a charger file built for several states (as build-data.mjs writes it).
+// (jest.mock is hoisted above the import.)
+import { cityLabel, data, filterNetwork, searchChargers } from "../data";
 jest.mock("../../data/chargers.json", () => ({
   generatedAt: "2026-12-15T00:00:00.000Z",
   region: {
@@ -14,8 +16,6 @@ jest.mock("../../data/chargers.json", () => ({
     { id: "b", name: "Henderson Plaza", network: "Tesla Supercharger", tesla: true, address: "2 B St", city: "Henderson", state: "NV", zip: "89002", lat: 36.04, lng: -114.98, stalls: 8 },
   ],
 }));
-
-import { cityLabel, data, filterNetwork, searchChargers } from "../data";
 
 describe("charger data for several states", () => {
   it("shows the state with the city", () => {

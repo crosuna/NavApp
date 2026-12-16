@@ -112,8 +112,12 @@ export default function SiteMap({
   // Custom-view markers with tracksViewChanges off can be captured before they have drawn
   // (blank on Android). Track briefly after the set changes, then stop for speed.
   const [trackPlaces, setTrackPlaces] = useState(true);
-  useEffect(() => {
+  const [trackedFor, setTrackedFor] = useState(visiblePois);
+  if (trackedFor !== visiblePois) {
+    setTrackedFor(visiblePois);
     setTrackPlaces(true);
+  }
+  useEffect(() => {
     const t = setTimeout(() => setTrackPlaces(false), 800);
     return () => clearTimeout(t);
   }, [visiblePois]);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { COLORS } from "../data";
 import { parseRange, rangeCheck, RangeCheck } from "../range";
@@ -61,8 +61,13 @@ export default function RoutePanel({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const canGo = from.trim() && to.trim() && !busy;
+  // Show the saved range, and follow it when it changes from outside (settings loading).
   const [rangeText, setRangeText] = useState(rangeMi ? String(rangeMi) : "");
-  useEffect(() => setRangeText(rangeMi ? String(rangeMi) : ""), [rangeMi]);
+  const [shownRange, setShownRange] = useState(rangeMi);
+  if (shownRange !== rangeMi) {
+    setShownRange(rangeMi);
+    setRangeText(rangeMi ? String(rangeMi) : "");
+  }
   const commitRange = () => {
     const mi = parseRange(rangeText);
     onRangeChange(mi);

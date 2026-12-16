@@ -137,17 +137,18 @@ export default function SiteDetail({ site, match, placeLabel, route, onClose }: 
   const insets = useSafeAreaInsets();
   // Lift the card over the keyboard while a note is being typed, and keep the note box
   // in view: the list gets shorter and scrolls to the end, where the box is.
-  const keyboard = useKeyboardOverlap();
+  const { ref: keyboardRef, onLayout: onKeyboardLayout, overlap: keyboardOverlap, open: keyboardOpen } =
+    useKeyboardOverlap();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
-    if (keyboard.open) scrollRef.current?.scrollToEnd({ animated: true });
-  }, [keyboard.open, keyboard.overlap]);
+    if (keyboardOpen) scrollRef.current?.scrollToEnd({ animated: true });
+  }, [keyboardOpen, keyboardOverlap]);
 
   return (
     <View
-      ref={keyboard.ref}
-      onLayout={keyboard.onLayout}
-      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, keyboard.overlap) }]}
+      ref={keyboardRef}
+      onLayout={onKeyboardLayout}
+      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, keyboardOverlap) }]}
       pointerEvents="box-none"
     >
       <View style={styles.sheet}>
@@ -181,7 +182,7 @@ export default function SiteDetail({ site, match, placeLabel, route, onClose }: 
 
         <ScrollView
           ref={scrollRef}
-          style={{ maxHeight: keyboard.open ? 150 : 260 }}
+          style={{ maxHeight: keyboardOpen ? 150 : 260 }}
           contentContainerStyle={{ paddingRight: Platform.OS === "web" ? 12 : 0 }}
           keyboardShouldPersistTaps="handled"
         >

@@ -1,8 +1,8 @@
 // The live place lookup falls through servers in order. These tests replace fetch with a fake
 // network, so they never touch the real (free, rate-limited) services.
-jest.setTimeout(30000);
-
 import { fakeFetch, loadPoi as load } from "./fakeNet";
+
+jest.setTimeout(30000);
 
 const SD = { kind: "bbox" as const, bbox: { south: 32.6, west: -117.3, north: 33.1, east: -116.9 } };
 
