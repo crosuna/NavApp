@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { ComponentRef, useEffect, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -19,6 +18,7 @@ import {
   formatDistance,
   openDirections,
 } from "../data";
+import { useKeyboardOverlap } from "../keyboard";
 import { NoteKind, useSiteNotes } from "../notes";
 import { ChargerMatch } from "../poi";
 import { markerColor } from "./mapTypes";
@@ -126,11 +126,19 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
   const { latestCode } = useSiteNotes(site.id);
   // Keep the card above the iPhone home indicator / Android gesture bar.
   const insets = useSafeAreaInsets();
+  // Lift the card over the keyboard while a note is being typed, and keep the note box
+  // in view: the list gets shorter and scrolls to the end, where the box is.
+  const keyboard = useKeyboardOverlap();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (keyboard.open) scrollRef.current?.scrollToEnd({ animated: true });
+  }, [keyboard.open, keyboard.overlap]);
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={[styles.wrap, { paddingBottom: insets.bottom }]}
+    <View
+      ref={keyboard.ref}
+      onLayout={keyboard.onLayout}
+      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, keyboard.overlap) }]}
       pointerEvents="box-none"
     >
       <View style={styles.sheet}>
@@ -153,7 +161,8 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
         </View>
 
         <ScrollView
-          style={{ maxHeight: 260 }}
+          ref={scrollRef}
+          style={{ maxHeight: keyboard.open ? 150 : 260 }}
           contentContainerStyle={{ paddingRight: Platform.OS === "web" ? 12 : 0 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -177,7 +186,7 @@ export default function SiteDetail({ site, match, placeLabel, onClose }: Props) 
           <Text style={styles.buttonText}>Directions</Text>
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

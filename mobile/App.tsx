@@ -18,13 +18,13 @@ import {
 } from "./src/data";
 import { NotesProvider } from "./src/notes";
 import { addRecent, loadPrefs, savePrefs } from "./src/prefs";
+import { canSearchLive, LastSearch, onViewChange, showSearchHere } from "./src/searchArea";
 import {
   cancelPlaceLookup,
   choiceIsLive,
   choiceLabel,
   getPois,
   matchChargers,
-  MAX_LIVE_LAT_SPAN,
   Poi,
   PoiChoice,
   SearchArea,
@@ -91,20 +91,6 @@ function LegendDot({ color, label, square }: { color: string; label: string; squ
       <Text style={styles.legendText}>{label}</Text>
     </View>
   );
-}
-
-function contains(outer: Bbox, inner: Bbox): boolean {
-  return (
-    inner.south >= outer.south &&
-    inner.north <= outer.north &&
-    inner.west >= outer.west &&
-    inner.east <= outer.east
-  );
-}
-
-function sameBbox(a: Bbox, b: Bbox): boolean {
-  const eq = (x: number, y: number) => Math.abs(x - y) < 1e-6;
-  return eq(a.south, b.south) && eq(a.north, b.north) && eq(a.west, b.west) && eq(a.east, b.east);
 }
 
 function distanceSq(c: { lat: number; lng: number }, b: Bbox): number {
@@ -221,7 +207,7 @@ function AppBody() {
       runLookup(c, { kind: "route", lines: routes.map((r) => r.line), radiusM }, null);
     } else if (!choiceIsLive(c)) {
       runLookup(c, { kind: "bbox", bbox: data.region.bbox }, data.region.bbox);
-    } else if (bounds && bounds.north - bounds.south <= MAX_LIVE_LAT_SPAN) {
+    } else if (canSearchLive(bounds)) {
       runLookup(c, { kind: "bbox", bbox: bounds }, bounds);
     } else {
       lookupId.current++;
@@ -245,31 +231,25 @@ function AppBody() {
   // one after "Near me" moved the map, if the new view is outside the last search.
   // `settleTick` covers a "Near me" that did not move the map (already there): without it
   // the request would wait and fire on some later, unrelated pan.
+  const liveChoice = !!choice && choiceIsLive(choice);
+  const lastSearch: LastSearch =
+    place.status === "done" ? { searched: place.searched, partial: place.partial } : null;
+
   useEffect(() => {
-    if (!bounds || bounds.north - bounds.south > MAX_LIVE_LAT_SPAN) return;
-    if (place.status === "zoom") {
-      lookupHere();
-      return;
-    }
-    if (searchAfterMove.current) {
-      searchAfterMove.current = false;
-      const last = place.status === "done" ? place.searched : null;
-      if (choice && choiceIsLive(choice) && !route && (!last || !contains(last, bounds))) {
-        lookupHere();
-      }
-    }
+    const next = onViewChange({
+      bounds,
+      liveChoice,
+      route: !!route,
+      zoomWaiting: place.status === "zoom",
+      afterMove: searchAfterMove.current,
+      last: lastSearch,
+    });
+    if (next.clearAfterMove) searchAfterMove.current = false;
+    if (next.lookup) lookupHere();
   }, [bounds, settleTick]);
 
   const pois = place.status === "done" ? place.pois : [];
-  const canSearchHere =
-    !!choice &&
-    !route &&
-    choiceIsLive(choice) &&
-    place.status === "done" &&
-    !!place.searched &&
-    !!bounds &&
-    // Outside the last search, or inside a cut-short one: a smaller area can be complete.
-    (!contains(place.searched, bounds) || (place.partial && !sameBbox(place.searched, bounds)));
+  const canSearchHere = showSearchHere({ bounds, liveChoice, route: !!route, last: lastSearch });
 
   // ---------- Chargers shown ----------
 
