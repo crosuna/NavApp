@@ -85,6 +85,34 @@ export function regionFor(states, points) {
   };
 }
 
+// "1.3 MB" for the build logs.
+export async function fileSize(file) {
+  const { stat } = await import("node:fs/promises");
+  const bytes = (await stat(file)).size;
+  return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`;
+}
+
+// Chargers and bundled places should cover the same states; say so if the other file
+// was built for different ones. Never fails the build.
+export async function compareStates(otherFile, label, statesOf, mine) {
+  const { readFile } = await import("node:fs/promises");
+  let theirs;
+  try {
+    theirs = statesOf(JSON.parse(await readFile(otherFile, "utf8")));
+  } catch {
+    return;
+  }
+  const a = [...mine].sort().join(",");
+  const b = [...theirs].sort().join(",");
+  if (a !== b) {
+    console.warn(
+      `Note: ${label} covers ${b}, this file covers ${a}. Rebuild ${label} with --states=${mine.join(",")} ` +
+        `so bundled brands match the chargers.`
+    );
+  }
+  return a === b;
+}
+
 // Overpass area filter for build-places: one ISO 3166-2 area per state.
 export function overpassAreaRegex(states) {
   return `^US-(${states.codes.join("|")})$`;

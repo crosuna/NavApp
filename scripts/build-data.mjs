@@ -18,12 +18,13 @@
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseStates, regionFor } from "./states.mjs";
+import { compareStates, fileSize, parseStates, regionFor } from "./states.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_ARG = process.argv.find((a) => a.startsWith("--out="));
 const OUT_FILE = OUT_ARG ? resolve(OUT_ARG.slice(6)) : resolve(ROOT, "mobile", "data", "chargers.json");
 const OLD_FILE = resolve(ROOT, "mobile", "data", "sites.json");
+const PLACES_FILE = resolve(ROOT, "mobile", "data", "places.json");
 
 const NLR_KEY = process.env.NLR_API_KEY || process.env.NREL_API_KEY || "DEMO_KEY";
 const USER_AGENT = "navapp-data-build/0.1";
@@ -180,7 +181,8 @@ async function main() {
   await mkdir(dirname(OUT_FILE), { recursive: true });
   await writeFile(OUT_FILE, JSON.stringify(out) + "\n", "utf8");
   if (!OUT_ARG) await rm(OLD_FILE, { force: true });
-  console.log(`Wrote ${OUT_FILE}`);
+  console.log(`Wrote ${OUT_FILE} (${await fileSize(OUT_FILE)})`);
+  if (!OUT_ARG) await compareStates(PLACES_FILE, "places.json", (j) => j.states ?? ["CA"], states.codes);
 }
 
 main().catch((err) => {

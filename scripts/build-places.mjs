@@ -6,16 +6,22 @@
 //   node scripts/build-places.mjs                    # California (default)
 //   node scripts/build-places.mjs --states=CA,NV,AZ  # use the same states as build-data.mjs
 //   node scripts/build-places.mjs --only=innout      # rebuild one brand, keep the rest
-// Public Overpass servers are often busy; a full run can take several minutes.
+//   --out=<file> writes somewhere else (default mobile/data/places.json)
+// Public Overpass servers are often busy; a full run can take several minutes. Several
+// states are asked for a few at a time, so one huge query can't time out the whole run.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { overpassAreaRegex, parseStates } from "./states.mjs";
+import { compareStates, fileSize, overpassAreaRegex, parseStates } from "./states.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PRESETS_FILE = resolve(ROOT, "mobile", "data", "place-presets.json");
-const OUT_FILE = resolve(ROOT, "mobile", "data", "places.json");
+const OUT_ARG = process.argv.find((a) => a.startsWith("--out="));
+const OUT_FILE = OUT_ARG ? resolve(OUT_ARG.slice(6)) : resolve(ROOT, "mobile", "data", "places.json");
+const CHARGERS_FILE = resolve(ROOT, "mobile", "data", "chargers.json");
+// States per Overpass query. Bigger batches mean fewer requests but risk a server timeout.
+const STATES_PER_QUERY = 4;
 
 const USER_AGENT = "navapp-data-build/0.1";
 const OVERPASS_URLS = [
@@ -133,33 +139,45 @@ async function main() {
       `places.json covers ${builtFor}; --only would mix states. Pass --states=${builtFor} or rebuild all brands.`
     );
   }
+  out.states = states.codes;
   out.generatedAt = new Date().toISOString();
+
+  const batches = [];
+  for (let k = 0; k < states.codes.length; k += STATES_PER_QUERY) {
+    batches.push(states.codes.slice(k, k + STATES_PER_QUERY));
+  }
 
   for (const preset of presets) {
     const body = preset.selectors.map((s) => `nwr${s}(area.region);`).join("\n");
-    const query = `[out:json][timeout:${states.codes.length > 3 ? 600 : 180}];
-area["ISO3166-2"~"${overpassAreaRegex(states)}"]->.region;
+    console.log(`${preset.label}...`);
+    const seen = new Set();
+    const places = [];
+    for (const codes of batches) {
+      const query = `[out:json][timeout:180];
+area["ISO3166-2"~"${overpassAreaRegex({ codes })}"]->.region;
 (
 ${body}
 );
 out ${preset.outlines ? "geom" : "center"};`;
-    console.log(`${preset.label}...`);
-    const json = await overpass(query);
-    const seen = new Set();
-    const places = [];
-    for (const e of json.elements) {
-      const p = toPlace(e, preset);
-      if (p && !seen.has(p.i)) {
-        seen.add(p.i);
-        places.push(p);
+      const json = await overpass(query);
+      let added = 0;
+      for (const e of json.elements) {
+        const p = toPlace(e, preset);
+        if (p && !seen.has(p.i)) {
+          seen.add(p.i);
+          places.push(p);
+          added++;
+        }
       }
+      if (batches.length > 1) console.log(`  ${codes.join(", ")}: ${added}`);
     }
     out.brands[preset.id] = dedupe(places);
     console.log(`  ${places.length} found, ${out.brands[preset.id].length} after merging duplicates`);
   }
 
   await writeFile(OUT_FILE, JSON.stringify(out) + "\n", "utf8");
-  console.log(`Wrote ${OUT_FILE}`);
+  console.log(`Wrote ${OUT_FILE} (${await fileSize(OUT_FILE)})`);
+  if (!OUT_ARG) await compareStates(CHARGERS_FILE, "chargers.json", (j) => j.region?.states ?? ["CA"], out.states);
 }
 
 main().catch((err) => {
