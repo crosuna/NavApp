@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { COLORS } from "../data";
+import { COLORS, Charger } from "../data";
 import { parseRange, rangeCheck, RangeCheck } from "../range";
 import { formatDuration, formatMiles, MY_LOCATION, RouteResult } from "../route";
 
@@ -14,6 +14,9 @@ const rangeColor = (c: RangeCheck | null) =>
 
 export const CORRIDOR_OPTIONS = [1, 2, 5] as const;
 export type CorridorMiles = (typeof CORRIDOR_OPTIONS)[number];
+
+export type PlannedStop = { charger: Charger; alongM: number; nextToPlace: boolean };
+export type TripPlan = { ok: boolean; stops: PlannedStop[]; stuckAtM?: number };
 
 export type RouteOption = {
   distanceM: number;
@@ -39,6 +42,9 @@ type Props = {
   onSelectRoute: (index: number) => void;
   onPlan: (from: string, to: string) => void;
   onClear: () => void;
+  tripPlan?: TripPlan | null; // suggested charging stops, when a range is set
+  onOpenTrip?: () => void;
+  onSelectCharger?: (c: Charger) => void;
 };
 
 export default function RoutePanel({
@@ -57,6 +63,9 @@ export default function RoutePanel({
   onSelectRoute,
   onPlan,
   onClear,
+  tripPlan,
+  onOpenTrip,
+  onSelectCharger,
 }: Props) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -142,6 +151,46 @@ export default function RoutePanel({
               </Pressable>
             );
           })}
+        </View>
+      ) : null}
+      {route && tripPlan && rangeMi ? (
+        <View style={styles.plan} accessibilityLiveRegion="polite">
+          {tripPlan.ok && tripPlan.stops.length === 0 ? (
+            <Text style={styles.summaryText}>No charging stop needed with a {rangeMi} mi range.</Text>
+          ) : (
+            <>
+              <Text style={[styles.planTitle, !tripPlan.ok && { color: COLORS.danger }]}>
+                {tripPlan.ok
+                  ? `Suggested stops (${tripPlan.stops.length})`
+                  : `No charger in reach after mile ${Math.round((tripPlan.stuckAtM ?? 0) / 1609.344)}. Try a wider "Within" or another route.`}
+              </Text>
+              {tripPlan.stops.map((s, i) => (
+                <Pressable
+                  key={s.charger.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Stop ${i + 1}: ${s.charger.name}, mile ${Math.round(s.alongM / 1609.344)}${s.nextToPlace && placeLabel ? `, next to ${placeLabel}` : ""}. Opens details.`}
+                  onPress={() => onSelectCharger?.(s.charger)}
+                  hitSlop={4}
+                >
+                  <Text style={styles.planStop} numberOfLines={1}>
+                    {i + 1}. Mile {Math.round(s.alongM / 1609.344)}: {s.charger.name}
+                    {s.nextToPlace && placeLabel ? ` (next to ${placeLabel})` : ""}
+                  </Text>
+                </Pressable>
+              ))}
+              {tripPlan.ok ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Directions to ${route.to.label} with these ${tripPlan.stops.length} stops`}
+                  accessibilityHint="Opens Google Maps"
+                  onPress={onOpenTrip}
+                  style={styles.planBtn}
+                >
+                  <Text style={styles.planBtnText}>Directions with these stops</Text>
+                </Pressable>
+              ) : null}
+            </>
+          )}
         </View>
       ) : null}
       {route ? null : (
@@ -279,6 +328,11 @@ const styles = StyleSheet.create({
   summaryTitle: { fontSize: 15, fontWeight: "700", color: COLORS.text },
   summaryText: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
   options: { flexDirection: "row", gap: 8 },
+  plan: { gap: 4, backgroundColor: COLORS.bg, borderRadius: 8, padding: 10 },
+  planTitle: { fontSize: 13, fontWeight: "700", color: COLORS.text },
+  planStop: { fontSize: 13, color: COLORS.place, fontWeight: "600" },
+  planBtn: { alignSelf: "flex-start", marginTop: 4, backgroundColor: COLORS.text, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 12 },
+  planBtnText: { color: COLORS.onText, fontSize: 13, fontWeight: "700" },
   option: {
     flex: 1,
     borderWidth: 1,

@@ -27,6 +27,7 @@ import {
   COLORS,
   DARK_MODE,
   data,
+  openTrip,
   filterNetwork,
   NetworkFilter,
   searchChargers,
@@ -34,6 +35,7 @@ import {
 import { FavoritesProvider, useFavorites } from "./src/favorites";
 import { applyFilters, Filters, filtersSummary, isFiltering, NO_FILTERS } from "./src/filters";
 import { NotesProvider } from "./src/notes";
+import { planStops } from "./src/range";
 import { isOffline, OFFLINE_RETRY_MS } from "./src/offline";
 import { addRecent, loadPrefs, savePrefs } from "./src/prefs";
 import { canSearchLive, LastSearch, onViewChange, showSearchHere } from "./src/searchArea";
@@ -365,6 +367,19 @@ function AppBody() {
   );
   const hitMap = useMemo(() => (hits ? new Map(hits.map((h) => [h.charger.id, h])) : null), [hits]);
 
+  // With a range set: charging stops for the active route, preferring the chosen place.
+  const tripPlan = useMemo(() => {
+    if (!route || !hits || !rangeMi) return null;
+    const placeFound = !!choice && place.status === "done";
+    const plan = planStops(
+      hits.map((h) => ({ charger: h.charger, alongM: h.alongM, nextToPlace: placeFound && matches.has(h.charger.id) })),
+      route.distanceM,
+      rangeMi,
+      (s) => s.nextToPlace
+    );
+    return plan.ok ? { ok: true, stops: plan.stops } : { ok: false, stops: plan.stops, stuckAtM: plan.stuckAtM };
+  }, [route, hits, rangeMi, matches, choice, place.status]);
+
   const filtering = !!choice && onlyMatched && place.status === "done";
   const shown = useMemo(
     () => (filtering ? inScope.filter((c) => matches.has(c.id)) : inScope),
@@ -393,7 +408,8 @@ function AppBody() {
     return pois.filter((p) => used.has(p.id));
   }, [pois, matches, filtering]);
 
-  const selected = shown.find((c) => c.id === selectedId) ?? null;
+  // A suggested stop may not be next to the place, so look past "Only these" too.
+  const selected = shown.find((c) => c.id === selectedId) ?? inScope.find((c) => c.id === selectedId) ?? null;
   const select = (c: Charger) => setSelectedId(c.id);
 
   // ---------- Route ----------
@@ -658,6 +674,14 @@ function AppBody() {
                 }}
                 placeLabel={place.status === "done" ? placeLabel : null}
                 onPlan={planRoute}
+                tripPlan={tripPlan}
+                onOpenTrip={() =>
+                  route && tripPlan && openTrip(route.from, tripPlan.stops.map((s) => s.charger), route.to)
+                }
+                onSelectCharger={(c) => {
+                  setSelectedId(c.id);
+                  setScreen("map");
+                }}
                 onClear={() => {
                   setRoutes([]);
                   setRouteIdx(0);

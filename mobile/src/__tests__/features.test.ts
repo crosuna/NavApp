@@ -1,6 +1,6 @@
-import { Charger, stopoverUrl } from "../data";
+import { Charger, stopoverUrl, tripUrl } from "../data";
 import { applyFilters, filtersSummary, isFiltering, NO_FILTERS, readFilters } from "../filters";
-import { parseRange, rangeCheck } from "../range";
+import { parseRange, planStops, rangeCheck } from "../range";
 
 const site = (id: string, stalls: number, connectors: string[]): Charger => ({
   id,
@@ -90,5 +90,50 @@ describe("charger as a stop", () => {
     expect(q.get("origin")).toBe("33.200000,-117.350000");
     expect(q.get("waypoints")).toBe("33.500000,-117.600000");
     expect(q.get("destination")).toBe("34.050000,-118.250000");
+  });
+});
+
+describe("planning charging stops", () => {
+  const mi = 1609.344;
+  const at = (id: string, miles: number, nextToPlace = false) => ({ id, alongM: miles * mi, nextToPlace });
+  const ids = (p: { stops: { id: string }[] }) => p.stops.map((s) => s.id);
+
+  it("needs no stop when the whole route fits in one leg", () => {
+    expect(planStops([at("a", 50)], 150 * mi, 250)).toEqual({ ok: true, stops: [] });
+  });
+
+  it("goes as far as it can each leg (200 mi legs for a 250 mi range)", () => {
+    const list = [at("a", 90), at("b", 190), at("c", 210), at("d", 380), at("e", 400)];
+    expect(ids(planStops(list, 500 * mi, 250))).toEqual(["b", "d"]);
+  });
+
+  it("prefers a charger next to the chosen place when one is in reach", () => {
+    const list = [at("a", 120, true), at("b", 190), at("c", 300, true), at("d", 390)];
+    expect(ids(planStops(list, 450 * mi, 250, (c) => c.nextToPlace))).toEqual(["a", "c"]);
+  });
+
+  it("doesn't hop a few miles just to be at the place", () => {
+    // 200 mi legs: after "a" at 190, "b" at 210 is at the place but only 20 mi on; the
+    // farthest charger in reach, "c" at 380, is the better stop.
+    const list = [at("a", 190, true), at("b", 210, true), at("c", 380)];
+    expect(ids(planStops(list, 500 * mi, 250, (c) => c.nextToPlace))).toEqual(["a", "c"]);
+  });
+
+  it("says where it gets stuck when no charger is in reach", () => {
+    const plan = planStops([at("a", 150), at("b", 420)], 500 * mi, 250);
+    expect(plan.ok).toBe(false);
+    expect(ids(plan)).toEqual(["a"]);
+    if (!plan.ok) expect(plan.stuckAtM).toBeCloseTo(150 * mi);
+  });
+});
+
+describe("trip link with several stops", () => {
+  it("lists the stops in order, at most nine", () => {
+    const stops = Array.from({ length: 11 }, (_, i) => ({ lat: 33 + i / 10, lng: -117 }));
+    const q = new URL(tripUrl({ lat: 32, lng: -117 }, stops, { lat: 35, lng: -117 })).searchParams;
+    const via = q.get("waypoints")!.split("|");
+    expect(via).toHaveLength(9);
+    expect(via[0]).toBe("33.000000,-117.000000");
+    expect(new URL(tripUrl({ lat: 32, lng: -117 }, [], { lat: 35, lng: -117 })).searchParams.has("waypoints")).toBe(false);
   });
 });

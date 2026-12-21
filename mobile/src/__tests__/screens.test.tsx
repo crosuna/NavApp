@@ -1,7 +1,7 @@
 // Screen tests: render the real components and press things, as a user would.
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ReactNode } from "react";
-import { Linking } from "react-native";
+import { Linking, Share } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import FilterPanel from "../components/FilterPanel";
 import RoutePanel from "../components/RoutePanel";
@@ -67,6 +67,17 @@ describe("charger card", () => {
     await fireEvent.changeText(screen.getByLabelText("New access code for this site"), "#4321");
     await fireEvent.press(screen.getByLabelText("Add code"));
     expect(await screen.findAllByText("#4321")).toHaveLength(2); // note list and "Access code" row
+  });
+
+  it("shares the site's name, address and a map link", async () => {
+    const share = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined });
+    await render(<SiteDetail site={site} match={undefined} placeLabel={null} onClose={() => {}} />, { wrapper: Providers });
+    await fireEvent.press(screen.getByLabelText("Share Friars Road"));
+    const msg = (share.mock.calls[0][0] as { message: string }).message;
+    expect(msg).toContain("Friars Road (Tesla Supercharger, 12 fast stalls)");
+    expect(msg).toContain("1 Friars Rd, San Diego");
+    expect(msg).toContain("query=32.770000,-117.150000");
+    share.mockRestore();
   });
 
   it("offers the charger as a stop only when a route is open", async () => {
@@ -145,5 +156,36 @@ describe("route panel", () => {
     expect(screen.getByText(/longer than your range of 150 mi/)).toBeTruthy();
     expect(screen.getByLabelText(/Route A, fastest\..*longer than your range/)).toBeTruthy();
     expect(screen.getByLabelText(/Route B, 17 minutes longer\..*within your range/)).toBeTruthy();
+  });
+
+  it("lists suggested stops and opens directions with them", async () => {
+    const onOpenTrip = jest.fn();
+    const onSelectCharger = jest.fn();
+    const tripPlan = { ok: true, stops: [{ charger: site, alongM: 62 * mi, nextToPlace: true }] };
+    await render(
+      <RoutePanel
+        {...props}
+        placeLabel="Target"
+        options={options}
+        rangeMi={250}
+        onRangeChange={() => {}}
+        tripPlan={tripPlan}
+        onOpenTrip={onOpenTrip}
+        onSelectCharger={onSelectCharger}
+      />
+    );
+    expect(screen.getByText("Suggested stops (1)")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/Stop 1: Friars Road, mile 62, next to Target/));
+    expect(onSelectCharger).toHaveBeenCalledWith(site);
+    await fireEvent.press(screen.getByText("Directions with these stops"));
+    expect(onOpenTrip).toHaveBeenCalled();
+  });
+
+  it("says where no charger is in reach", async () => {
+    await render(
+      <RoutePanel {...props} options={options} rangeMi={100} onRangeChange={() => {}} tripPlan={{ ok: false, stops: [], stuckAtM: 40 * mi }} />
+    );
+    expect(screen.getByText(/No charger in reach after mile 40/)).toBeTruthy();
+    expect(screen.queryByText("Directions with these stops")).toBeNull();
   });
 });

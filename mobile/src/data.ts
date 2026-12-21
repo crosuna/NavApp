@@ -138,20 +138,40 @@ export function formatDistance(m: number): string {
 type Point = { lat: number; lng: number };
 const pt = (p: Point) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
 
-/**
- * Directions for a route with the charger as a stop on the way. Google Maps takes stops in
- * a link on every platform (the app if installed, else the browser); Apple Maps links
- * can't add a stop, so iPhone uses this link too.
- */
-export function stopoverUrl(from: Point, stop: Point, to: Point): string {
+// Google Maps directions links take stops ("waypoints") on every platform: the app if
+// installed, else the browser. Apple Maps links can't add stops, so iPhone uses this too.
+// Google Maps reads at most 9 stops from a link.
+export const MAX_LINK_STOPS = 9;
+
+export function tripUrl(from: Point, stops: Point[], to: Point): string {
+  const via = stops.slice(0, MAX_LINK_STOPS).map(pt).join("|");
   return (
     "https://www.google.com/maps/dir/?api=1&travelmode=driving" +
-    `&origin=${pt(from)}&destination=${pt(to)}&waypoints=${pt(stop)}`
+    `&origin=${pt(from)}&destination=${pt(to)}` +
+    (via ? `&waypoints=${encodeURIComponent(via)}` : "")
   );
 }
 
+export function openTrip(from: Point, stops: Point[], to: Point) {
+  Linking.openURL(tripUrl(from, stops, to));
+}
+
+/** Directions for a route with one charger as a stop on the way. */
+export function stopoverUrl(from: Point, stop: Point, to: Point): string {
+  return tripUrl(from, [stop], to);
+}
+
 export function openStopover(from: Point, stop: Point, to: Point) {
-  Linking.openURL(stopoverUrl(from, stop, to));
+  openTrip(from, [stop], to);
+}
+
+/** Text for sharing a site: name, address and a map link anyone can open. */
+export function shareText(c: Charger): string {
+  const where = c.name === c.address ? cityLabel(c) : `${c.address}, ${cityLabel(c)}`;
+  return (
+    `${c.name} (${c.network}, ${stallsLabel(c.stalls, "fast")})\n${where}\n` +
+    `https://www.google.com/maps/search/?api=1&query=${pt(c)}`
+  );
 }
 
 export function openDirections(lat: number, lng: number, label: string) {

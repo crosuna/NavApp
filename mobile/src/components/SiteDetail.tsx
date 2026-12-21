@@ -3,6 +3,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -18,6 +19,7 @@ import {
   formatDistance,
   openDirections,
   openStopover,
+  shareText,
 } from "../data";
 import { useFavorites } from "../favorites";
 import { RouteResult } from "../route";
@@ -170,6 +172,15 @@ export default function SiteDetail({ site, match, placeLabel, route, onClose }: 
             style={styles.close}
           >
             <Text style={[styles.closeText, isSaved && { color: COLORS.place }]}>{isSaved ? "Saved" : "Save"}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Share ${site.name}`}
+            onPress={() => Share.share({ message: shareText(site) }).catch(() => undefined)}
+            hitSlop={12}
+            style={styles.close}
+          >
+            <Text style={styles.closeText}>Share</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Close site details" onPress={onClose} hitSlop={12} style={styles.close}>
             <Text style={styles.closeText}>Close</Text>
