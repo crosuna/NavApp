@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compareStates, parseStates, regionFor } from "./states.mjs";
+import { displayName, mergeSameSite } from "./build-data.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const tmp = await mkdtemp(join(tmpdir(), "navapp-check-"));
@@ -103,6 +104,38 @@ await check("several states: only those states, labelled, merged", async () => {
   for (const c of json.chargers) {
     assert.ok(c.lat >= b.south - 0.01 && c.lat <= b.north + 0.01 && c.lng >= b.west - 0.01 && c.lng <= b.east + 0.01);
   }
+});
+
+await check("names: city prefix with any dash, own numbers kept", async () => {
+  const name = (station_name, street_address = "1 Main St") => displayName({ station_name, street_address });
+  assert.equal(name("Bakersfield, CA \u2013 Copus Road"), "Copus Road");
+  assert.equal(name("Tejon Ranch, CA \u2014 Outlets at Tejon Pkwy"), "Outlets at Tejon Pkwy");
+  assert.equal(name("Barstow, CA \u2013 Lenwood Road \u2013 Tesla Supercharger"), "Lenwood Road");
+  assert.equal(name("Grocery Outlet \u2013 Oxnard"), "Grocery Outlet \u2013 Oxnard");
+  assert.equal(name("Firebaugh, CA \u2013 Tesla Supercharger", "12411 CA-33"), "12411 CA-33");
+  const site = (n, lat, network = "Tesla Supercharger") => ({ name: n, network, lat, lng: -119, stalls: 2, connectors: ["TESLA"] });
+  const merged = mergeSameSite([
+    site("12411 CA-33", 36.1),
+    site("1122 Highway 41", 36.2),
+    site("FoodMaxx @HWY 99", 36.3),
+    site("Kroger \u2013 Foods Co 3", 36.4),
+    site("Henderson Plaza 1", 36.5),
+    site("Henderson Plaza #2", 36.50001),
+    site("7-ELEVEN TRACY DC1", 36.55),
+    site("7-ELEVEN TRACY DC2", 36.55001),
+    site("IQHQ STATION", 36.6),
+    site("IQHQ STATION", 36.60001),
+  ]);
+  assert.deepEqual(merged.map((c) => c.name), [
+    "12411 CA-33",
+    "1122 Highway 41",
+    "FoodMaxx @HWY 99",
+    "Kroger \u2013 Foods Co 3",
+    "Henderson Plaza",
+    "7-ELEVEN TRACY DC",
+    "IQHQ STATION",
+  ]);
+  assert.equal(merged[4].stalls, 4);
 });
 
 await check("the first state picks the start view; up to three states are named", async () => {

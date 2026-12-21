@@ -22,3 +22,6 @@ CLAUDE.local.md
 .DS_Store
 Thumbs.db
 *.log
+
+# Raw API answers kept for offline rebuilds (--save-raw / --from-file)
+data-raw/

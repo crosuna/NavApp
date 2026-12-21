@@ -54,12 +54,17 @@ function networkName(raw) {
 }
 
 // "San Diego, CA - Friars Road - Tesla Supercharger" -> "Friars Road"
+// "Bakersfield, CA – Copus Road" -> "Copus Road" (en or em dash works like "-")
 // "America's Best Value Inn (Dunnigan, CA)" -> "America's Best Value Inn"
 // Names that are only "City, CA" fall back to the street address.
-function displayName(s) {
+const DASH = "[-\u2013\u2014]";
+const CITY_PREFIX = new RegExp(`^[^\u2013\u2014-]+,\\s*[A-Z]{2}\\s*${DASH}\\s*`);
+const TESLA_SUFFIX = new RegExp(`\\s*${DASH}\\s*Tesla Supercharger\\b.*$`, "i");
+
+export function displayName(s) {
   let name = s.station_name
-    .replace(/\s*-\s*Tesla Supercharger\b.*$/i, "")
-    .replace(/^[^-]+,\s*[A-Z]{2}\s*-\s*/, "")
+    .replace(TESLA_SUFFIX, "")
+    .replace(CITY_PREFIX, "")
     .replace(/\s*\([^()]*,\s*[A-Z]{2}\)\s*$/, "")
     .trim();
   if (!name || /^[^,]+,\s*[A-Z]{2}$/.test(name)) name = s.street_address || s.station_name;
@@ -140,24 +145,31 @@ async function fetchChargers(states) {
 
 // Some networks list each charger as its own station ("STATION 1", "STATION 2", ...).
 // Merge same-network stations within about 40 m into one site and add up the stalls.
-function mergeSameSite(chargers) {
+// The numbering is dropped only when the merged listings differ by it alone, so names
+// that end in a number of their own ("12411 CA-33", "1122 Highway 41") stay whole.
+const NUMBERING = /\s*(?:#|No\.?)?\s*\d{1,2}$/i;
+
+export function mergeSameSite(chargers) {
   const groups = new Map();
   for (const c of chargers) {
     const key = `${c.network}|${Math.round(c.lat * 2500)}|${Math.round(c.lng * 2500)}`;
     const g = groups.get(key);
     if (!g) {
-      groups.set(key, { ...c, connectors: [...(c.connectors || [])] });
+      groups.set(key, { site: { ...c, connectors: [...(c.connectors || [])] }, names: [c.name] });
       continue;
     }
-    g.stalls += c.stalls;
-    for (const t of c.connectors || []) if (!g.connectors.includes(t)) g.connectors.push(t);
-    // Keep the shortest name; drop trailing numbering.
-    if (c.name.length < g.name.length) g.name = c.name;
+    g.site.stalls += c.stalls;
+    for (const t of c.connectors || []) if (!g.site.connectors.includes(t)) g.site.connectors.push(t);
+    g.names.push(c.name);
+    // Keep the shortest name.
+    if (c.name.length < g.site.name.length) g.site.name = c.name;
   }
-  return [...groups.values()].map((g) => {
-    g.name = g.name.replace(/\s*(#|No\.?\s*)?\d{1,2}$/i, "").trim() || g.name;
-    if (!g.connectors.length) delete g.connectors;
-    return g;
+  return [...groups.values()].map(({ site, names }) => {
+    const bases = new Set(names.map((n) => n.replace(NUMBERING, "").trim()));
+    const [base] = bases;
+    if (names.length > 1 && bases.size === 1 && base && names.some((n) => NUMBERING.test(n))) site.name = base;
+    if (!site.connectors.length) delete site.connectors;
+    return site;
   });
 }
 
@@ -185,7 +197,9 @@ async function main() {
   if (!OUT_ARG) await compareStates(PLACES_FILE, "places.json", (j) => j.states ?? ["CA"], states.codes);
 }
 
-main().catch((err) => {
-  console.error(err.message);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err.message);
+    process.exit(1);
+  });
+}
